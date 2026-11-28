@@ -4,7 +4,7 @@
 
 ## 运行
 
-用 Godot 4.7.2 打开根目录的 `project.godot`，按 F5 启动项目。在标题页点击 **training**，可以选择 **Walk**、**Crouch** 或 **Jump**。在标题页按 Enter 可从 Walk 开始。
+用 Godot 4.7.2 打开根目录的 `project.godot`，按 F5 启动项目。在标题页点击 **training**，可以选择 **Walk**、**Crouch**、**Jump** 或 **Hold**。在标题页按 Enter 可从 Walk 开始。
 
 调试默认以窗口模式启动。独立窗口验收使用 `godot --path . --windowed`。
 
@@ -13,11 +13,12 @@
 | 左右移动 | A / D 或左 / 右方向键 |
 | 跳跃 | W 或上方向键 |
 | 下蹲 | S 或下方向键 |
+| 力场 | 空格或鼠标右键 |
 | 暂停或继续 | P |
 | 全屏切换 | O |
 | 返回标题页 | Esc |
 
-前三个训练关提供地形、鼠标取景、移动提示和出口切换。正式开局、力场和战斗按[重制计划](docs/01-godot-reimplementation.md)继续实现。
+前四个训练关可连续游玩。Hold 训练使用力场瞄准、拾取和搬运方块，松开短按的力场键可将方块放到红色按钮上。其余训练、正式开局和战斗见[重制计划](docs/01-godot-reimplementation.md)。
 
 ## 来源与许可证
 

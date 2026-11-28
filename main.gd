@@ -3,11 +3,17 @@ extends Node2D
 const PLAYER := preload("res://player.gd")
 const TITLE := preload("res://title.gd")
 const TUTORIAL := preload("res://tutorial.gd")
+const FIELD_TRAINING := preload("res://field_training.gd")
 const HUD_FONT := preload("res://ui/monospace.tres")
 const WORLD_COLOR := Color("#e1e1e1")
 const TERRAIN_COLOR := Color("#444444")
 const EXIT_TICKS := 88
 const WALK_HINT := "exit through the blue door"
+const HOLD_HINTS := [
+	"activate your field with Space or right mouse",
+	"release your field on a block to pick it up",
+	"drop the block on the red button to open the door",
+]
 
 var _player := PLAYER.new()
 var _camera := Camera2D.new()
@@ -15,20 +21,26 @@ var _title := TITLE.new()
 var _hud := Node2D.new()
 var _foreground := Node2D.new()
 var _terrain: StaticBody2D
+var _field_training: FIELD_TRAINING
 var _room: Dictionary
 var _room_index := -1
 var _instruction_done := false
+var _hold_instruction := 0
 var _is_paused := false
 var _completed := false
 var _exit_ticks := 0
 var _edge_zoom := 1.0
 var _jump_queued := false
+var _field_queued := false
+var _cursor := Vector2.ZERO
 var _clock_text := ""
 var _entrance_outline: PackedVector2Array
 var _exit_outline: PackedVector2Array
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_cursor = get_viewport().get_mouse_position()
 	_render_setup()
 	_bind_keys(&"walk_left", [KEY_A, KEY_LEFT])
 	_bind_keys(&"walk_right", [KEY_D, KEY_RIGHT])
@@ -36,6 +48,10 @@ func _ready() -> void:
 	_bind_keys(&"crouch", [KEY_S, KEY_DOWN])
 	_bind_keys(&"pause_game", [KEY_P])
 	_bind_keys(&"fullscreen", [KEY_O])
+	_bind_keys(&"field", [KEY_SPACE])
+	var field_mouse := InputEventMouseButton.new()
+	field_mouse.button_index = MOUSE_BUTTON_RIGHT
+	InputMap.action_add_event(&"field", field_mouse)
 	_show_title()
 
 
@@ -67,6 +83,8 @@ func _bind_keys(action: StringName, keys: Array[Key]) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_cursor = event.position
 	if event.is_echo():
 		return
 	if _room_index >= 0 and not _is_paused:
@@ -75,20 +93,25 @@ func _input(event: InputEvent) -> void:
 			_jump_queued = true
 		elif not _instruction_done and event.is_action_pressed(&"walk_right"):
 			_update_instruction(true)
+		if is_instance_valid(_field_training) and event.is_action_pressed(&"field"):
+			_field_queued = true
 	if event.is_action_pressed(&"fullscreen"):
 		var is_fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_fullscreen
 			else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif _room_index >= 0 and event.is_action_pressed(&"pause_game"):
 		_is_paused = not _is_paused
+		get_tree().paused = _is_paused
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if _is_paused else Input.MOUSE_MODE_HIDDEN
 	elif _room_index >= 0 and event.is_action_pressed(&"ui_cancel"):
 		_show_title()
-	elif _room_index < 0 and event.is_action_pressed(&"ui_accept") and not _title.has_menu_focus():
+	elif _room_index < 0 and event is InputEventKey and event.keycode == KEY_ENTER \
+		and event.pressed and not _title.has_menu_focus():
 		_load_room(0)
 
 
 func _show_title(completed: bool = false) -> void:
+	get_tree().paused = false
 	_close_terrain()
 	_room_index = -1
 	_completed = completed
@@ -103,8 +126,10 @@ func _load_room(index: int) -> void:
 	_room_index = index
 	_room = TUTORIAL.ROOMS[index]
 	_instruction_done = false
+	_hold_instruction = 0
 	_is_paused = false
 	_jump_queued = false
+	_field_queued = false
 	_exit_ticks = 0
 	_edge_zoom = 1.0
 	_clock_text = "%.0f s" % Time.get_unix_time_from_system()
@@ -119,6 +144,10 @@ func _load_room(index: int) -> void:
 		var base := CollisionPolygon2D.new()
 		base.polygon = PackedVector2Array(_room.base)
 		_terrain.add_child(base)
+	if _room.has("field_puzzle"):
+		_field_training = FIELD_TRAINING.new()
+		add_child(_field_training)
+		_field_training.setup(_room.field_puzzle, _terrain)
 	var spawn: Vector2 = _room.spawn
 	_entrance_outline = _arch(spawn + Vector2(-50.0, 20.0), 30.0, 170.0)
 	_exit_outline = _arch(TUTORIAL.EXIT, 20.0, 170.6667)
@@ -126,6 +155,8 @@ func _load_room(index: int) -> void:
 	_player.show()
 	_camera.position = spawn
 	_camera.force_update_scroll()
+	if is_instance_valid(_field_training):
+		_field_training.field.position_meter(_player.look_origin())
 	_title.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	RenderingServer.set_default_clear_color(WORLD_COLOR)
@@ -133,6 +164,11 @@ func _load_room(index: int) -> void:
 
 
 func _close_terrain() -> void:
+	if is_instance_valid(_field_training):
+		_field_training.field.reset(_player)
+		remove_child(_field_training)
+		_field_training.queue_free()
+		_field_training = null
 	if is_instance_valid(_terrain):
 		remove_child(_terrain)
 		_terrain.queue_free()
@@ -161,13 +197,18 @@ func _physics_process(_delta: float) -> void:
 		_camera.position = _room.spawn
 	if not _instruction_done:
 		_update_instruction(right)
+	_update_camera()
+	if is_instance_valid(_field_training):
+		var field_pressed := Input.is_action_pressed(&"field") or _field_queued
+		_field_queued = false
+		_field_training.advance(_player, field_pressed)
+		_advance_hold_instruction(field_pressed)
 	if _update_exit():
 		if _room_index + 1 == TUTORIAL.ROOMS.size():
 			_show_title(true)
 		else:
 			_load_room(_room_index + 1)
 		return
-	_update_camera()
 
 
 func _process(_delta: float) -> void:
@@ -191,6 +232,24 @@ func _update_instruction(right: bool) -> void:
 		queue_redraw()
 
 
+func _advance_hold_instruction(pressed: bool) -> void:
+	var next := _hold_instruction
+	match _hold_instruction:
+		0:
+			if pressed:
+				next = 1
+		1:
+			if _field_training.field.holding:
+				next = 2
+		2:
+			if _field_training.block_on_button:
+				next = 3
+	if next != _hold_instruction:
+		_hold_instruction = next
+		_clock_text = "%.0f s" % Time.get_unix_time_from_system()
+		queue_redraw()
+
+
 # 出口只在玩家进入范围且竖直速度低于阈值时充能。
 func _update_exit() -> bool:
 	var offset: Vector2 = _player.position - TUTORIAL.EXIT
@@ -208,7 +267,7 @@ func _update_exit() -> bool:
 
 func _update_camera() -> void:
 	var size := get_viewport_rect().size
-	var cursor := get_viewport().get_mouse_position()
+	var cursor := _cursor
 	var bounded_cursor := cursor.clamp(Vector2.ZERO, size)
 	var normalized := bounded_cursor / size - Vector2(0.5, 0.5)
 	var edge_distance := maxf(normalized.x * normalized.x, normalized.y * normalized.y)
@@ -241,7 +300,9 @@ func _draw() -> void:
 	if _room.has("base"):
 		draw_colored_polygon(PackedVector2Array(_room.base), TERRAIN_COLOR)
 	var world_hint: String = _room.hint
-	if _instruction_done:
+	if is_instance_valid(_field_training):
+		world_hint = HOLD_HINTS[_hold_instruction] if _hold_instruction < HOLD_HINTS.size() else ""
+	elif _instruction_done:
 		world_hint = WALK_HINT if _room_index == 0 else ""
 	var baseline: Vector2 = _room.hint_position
 	var width := HUD_FONT.get_string_size(world_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
@@ -275,7 +336,7 @@ func _draw_hud() -> void:
 	var size := get_viewport_rect().size
 	if _room_index < 0:
 		if _completed:
-			_hud.draw_string(HUD_FONT, Vector2(20, size.y - 20.0), "Movement training complete",
+			_hud.draw_string(HUD_FONT, Vector2(20, size.y - 20.0), "Training complete",
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 19, TERRAIN_COLOR)
 		return
 	_draw_instruction(size)
@@ -286,35 +347,44 @@ func _draw_hud() -> void:
 		_hud.draw_string(HUD_FONT, size / 2.0 - Vector2(width / 2.0, 0.0), label,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color.WHITE)
 		return
-	var cursor := get_viewport().get_mouse_position()
+	var cursor := _cursor
 	_hud.draw_line(cursor - Vector2(10, 0), cursor + Vector2(10, 0), Color.BLACK, 2.0, true)
 	_hud.draw_line(cursor - Vector2(0, 10), cursor + Vector2(0, 10), Color.BLACK, 2.0, true)
 
 
 func _draw_instruction(size: Vector2) -> void:
-	var prompts := ["move ↔ with A and D", "press S to crouch", "hold down W longer to jump higher"]
-	var text: String = prompts[_room_index]
-	var extra := _instruction_done and _room_index == 0
+	var lines: Array[String]
+	var crossed := 0
+	if is_instance_valid(_field_training):
+		crossed = _hold_instruction
+		for index in mini(_hold_instruction + 1, HOLD_HINTS.size()):
+			lines.append(HOLD_HINTS[index])
+	else:
+		var prompts := ["move ↔ with A and D", "press S to crouch", "hold down W longer to jump higher"]
+		lines.append(prompts[_room_index])
+		if _instruction_done:
+			crossed = 1
+			if _room_index == 0:
+				lines.append(WALK_HINT)
 	var header := "supervised.learning"
 	var prefix_width := HUD_FONT.get_string_size(header, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 	var timestamp := "(%s):" % _clock_text
 	var header_width := prefix_width + HUD_FONT.get_string_size(timestamp,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-	var text_width := HUD_FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-	var box_width := maxf(header_width, text_width)
-	if extra:
-		box_width = maxf(box_width, HUD_FONT.get_string_size(WALK_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x)
-	var baseline := Vector2(20, size.y - (46.0 if extra else 20.0))
+	var box_width := header_width
+	for line in lines:
+		box_width = maxf(box_width, HUD_FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x)
+	var baseline := Vector2(20, size.y - 20.0 - (lines.size() - 1) * 26.0)
 	_hud.draw_rect(Rect2(10.0, baseline.y - 47.0, box_width + 20.0, size.y - baseline.y + 37.0),
 		Color(1, 1, 1, 0.5))
 	_hud.draw_string(HUD_FONT, baseline - Vector2(0.0, 25.0), header,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#5511ff"))
 	_hud.draw_string(HUD_FONT, baseline + Vector2(prefix_width, -25.0), timestamp,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#777777"))
-	_hud.draw_string(HUD_FONT, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#555555"))
-	if _instruction_done:
-		_hud.draw_line(baseline - Vector2(0.0, 7.0), baseline + Vector2(text_width, -7.0),
-			Color("#555555"))
-	if extra:
-		_hud.draw_string(HUD_FONT, baseline + Vector2(0.0, 26.0), WALK_HINT,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#555555"))
+	for index in lines.size():
+		var line := lines[index]
+		var at := baseline + Vector2(0, 26.0 * index)
+		_hud.draw_string(HUD_FONT, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#555555"))
+		if index < crossed:
+			var width := HUD_FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+			_hud.draw_line(at - Vector2(0.0, 7.0), at + Vector2(width, -7.0), Color("#555555"))

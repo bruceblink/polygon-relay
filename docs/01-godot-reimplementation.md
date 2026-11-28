@@ -45,6 +45,8 @@
 
 第一阶段仍需核对原版浏览器窗口中的镜头轨迹和教程画面，补齐出口镜面反馈、近台阶空中辅助和原版暂停界面。当前交付记录只覆盖已验证的基础移动规则和训练流程。
 
+第四关 `hold` 已接入默认力场和原版地形。对照 `js/level2.js` 的方块和门位置、`js/player.js` 的范围与按键规则、`js/level.js` 的压力按钮行为。自动测试用角色移动、鼠标瞄准和原有按键完成搬运、开门和过关，另测方块补充和暂停。Windows 窗口核验了训练选择入口、关卡显示和空格触发教学提示。持续蓄力的完整轨迹、命中结果和视觉提示在 `throw` 与 `throwAt` 验收。
+
 ### 验证和冻结
 
 1. 用原版实际运行记录对照结果。每个案例记录基准提交、关卡、分辨率、难度、种子、鼠标位置和输入顺序，保存输出值、状态变化或画面。
@@ -67,6 +69,7 @@
 godot --headless --path . --editor --import
 godot --headless --path . --quit-after 3
 godot --headless --path . --fixed-fps 60 --script res://tests/movement_training.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/field_training.gd
 godot --path . --windowed
 git diff --check
 ```

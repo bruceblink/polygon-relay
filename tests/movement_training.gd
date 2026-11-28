@@ -69,7 +69,7 @@ func _check_flow() -> bool:
 	_key(KEY_W, false)
 	await _until_room_changes(2, 230)
 	_key(KEY_D, false)
-	return _expect(_game._room_index == -1 and _game._completed, "Jump completes the movement sequence")
+	return _expect(_game._room_index == 3, "Jump advances to Hold")
 
 
 func _check_jump_and_recovery() -> bool:

@@ -47,6 +47,22 @@ const ROOMS := [
 		"base": [Vector2(275, -26.666667), Vector2(475, -26.666667),
 			Vector2(525, 23.333333), Vector2(225, 23.333333)],
 	},
+	{
+		"title": "Hold", "spawn": Vector2(60, -50),
+		"room": Rect2(1600, -400, 400, 400), "hint_position": Vector2(750, 100),
+		"hint": "activate your field with Space or right mouse",
+		"field_puzzle": {
+			"block": Rect2(1025, -75, 50, 50), "respawn_block": Vector2(1050, -525),
+			"button": Vector2(500, 0), "door": Rect2(1612.5, -175, 25, 190),
+		},
+		"terrain": [
+			Rect2(10, -10, 100, 20), Rect2(-250, 50, 3500, 1750),
+			Rect2(-200, 0, 950, 100), Rect2(1575, 0, 500, 100), Rect2(-250, -2800, 3500, 2200),
+			Rect2(725, 12, 50, 25), Rect2(725, 25, 75, 25), Rect2(750, 38, 75, 25),
+			Rect2(1525, 25, 75, 50), Rect2(1500, 38, 50, 25), Rect2(1550, 12, 50, 25),
+			Rect2(1600, -400, 50, 225),
+		],
+	},
 ]
 
 const COMMON_TERRAIN := [

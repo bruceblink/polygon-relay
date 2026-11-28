@@ -66,7 +66,7 @@ func _select(index: int) -> void:
 
 
 func _position_menu() -> void:
-	var menu_height := 202.0 if _picker else 46.0
+	var menu_height := 46.0 + (52.0 * TUTORIAL.ROOMS.size() if _picker else 0.0)
 	_menu.position = get_viewport_rect().size - Vector2(146.0, menu_height + 4.0)
 
 

@@ -18,6 +18,7 @@ var motion := Vector2.ZERO
 var aim_angle := 0.0
 var crouched := false
 var grounded := false
+var carried_mass := 0.0
 var _head: CollisionPolygon2D
 var _head_clearance := RectangleShape2D.new()
 var _coyote_ticks := 0
@@ -31,7 +32,7 @@ var _step_phase := 0.0
 
 func _ready() -> void:
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 4
 	floor_snap_length = 2.0
 	var body := CollisionPolygon2D.new()
 	body.polygon = PackedVector2Array([
@@ -73,6 +74,7 @@ func advance(left: bool, right: bool, down: bool, up: bool, jump_pressed: bool) 
 	var direction := int(right) - int(left)
 	var jumping := false
 	var was_grounded := grounded
+	var mass_ratio := 5.0 / (5.0 + carried_mass * 0.35)
 
 	if grounded:
 		# 原版松开下蹲键时先检查头顶空间，起跳最早在站起后的下一帧。
@@ -87,7 +89,7 @@ func advance(left: bool, right: bool, down: bool, up: bool, jump_pressed: bool) 
 		if direction == 0:
 			motion *= 0.92
 		else:
-			acceleration.x = direction * ACCELERATION * (1.5 if motion.x * direction < 2.0 else 1.0)
+			acceleration.x = direction * ACCELERATION * mass_ratio * (1.5 if motion.x * direction < 2.0 else 1.0)
 		if absf(motion.x) > 4.0:
 			motion *= 0.65 if crouched else 0.89
 	else:
@@ -99,16 +101,16 @@ func advance(left: bool, right: bool, down: bool, up: bool, jump_pressed: bool) 
 				motion.y *= 0.85
 			elif up and absf(motion.y) < 3.0:
 				acceleration.y *= 0.6
-		if left and motion.x > -5.0:
-			acceleration.x -= ACCELERATION * (1.5 if motion.x > 0.0 else 1.0)
-		if right and motion.x < 5.0:
-			acceleration.x += ACCELERATION * (1.5 if motion.x < 0.0 else 1.0)
+		if left and motion.x > -5.0 * mass_ratio:
+			acceleration.x -= ACCELERATION * mass_ratio * (1.5 if motion.x > 0.0 else 1.0)
+		if right and motion.x < 5.0 * mass_ratio:
+			acceleration.x += ACCELERATION * mass_ratio * (1.5 if motion.x < 0.0 else 1.0)
 	if jumping:
 		_jump_age = 0
 		_buffer_ticks = 0
 		_coyote_ticks = 0
 		motion.y = 0.0
-		acceleration.y = JUMP_SPEED + GRAVITY
+		acceleration.y = JUMP_SPEED * mass_ratio ** 3 + GRAVITY
 
 	motion = motion * 0.999 + acceleration
 	velocity = motion * TICK_RATE
@@ -133,7 +135,7 @@ func _head_is_clear() -> bool:
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = _head_clearance
 	query.transform = global_transform.translated_local(HEAD_CLEARANCE_OFFSET)
-	query.collision_mask = collision_mask
+	query.collision_mask = 1
 	return get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
@@ -143,7 +145,7 @@ func _land(jump_held: bool) -> void:
 			_set_crouched(false)
 		return
 	# 基础质量为 5。落地动量超过 130 时，按落地速度计算强制下蹲时间。
-	var momentum := motion.y * 5.0
+	var momentum := motion.y * (5.0 + carried_mass * 0.35)
 	if momentum > 130.0 and not (jump_held and absf(motion.x) > 7.5):
 		_set_crouched(true)
 		_look_height = 70.0
@@ -167,7 +169,7 @@ func _step_over_low_edge() -> void:
 func _update_pose() -> void:
 	var height := 70.0
 	if grounded:
-		height = 22.0 if crouched else 49.0
+		height = 22.0 if crouched else maxf(22.0, 49.0 - carried_mass * 0.35 * 6.0)
 	_look_height = lerpf(_look_height, height, 0.15)
 	var target_step := 7.0 * sqrt(minf(9.0, absf(motion.x))) if grounded else 0.0
 	_step_size = lerpf(_step_size, target_step, 0.36)

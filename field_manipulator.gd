@@ -1,0 +1,197 @@
+extends Node2D
+
+const PLAYER := preload("res://player.gd")
+const TICKS_PER_SECOND := PLAYER.TICK_RATE
+const HALF_ARC := PI * 0.2
+const FIELD_RANGE := 155.0
+const PICKUP_REACH := 180.0
+const HOLD_DISTANCE := 70.0
+const REGEN := 0.001
+const TERRAIN_LAYER := 1
+const PLAYER_LAYER := 2
+const BLOCK_LAYER := 4
+const THROWN_LAYER := 8
+
+var target: RigidBody2D
+var holding := false
+var charge := 0.0
+var energy := 1.0
+
+var _origin := Vector2.ZERO
+var _aim := Vector2.RIGHT
+var _active := false
+var _cooldown := 0
+var _recent_throw: RigidBody2D
+var _solidify_ticks := 0
+
+
+func position_meter(origin: Vector2) -> void:
+	_origin = origin
+	queue_redraw()
+
+
+# 方块被搬运时随玩家位置更新。释放后由 Godot 物理处理重力和碰撞。
+func advance(origin: Vector2, aim_angle: float, pressed: bool, block: RigidBody2D,
+	player: PLAYER) -> void:
+	_origin = origin
+	_aim = Vector2.from_angle(aim_angle)
+	_cooldown = maxi(_cooldown - 1, 0)
+	_restore_player_collision(player.position)
+	_active = pressed and not holding and _cooldown == 0
+	if holding:
+		_carry(player, pressed)
+	elif _active:
+		if energy > REGEN:
+			energy -= REGEN
+		target = block if _can_select(block) else null
+	elif target != null and _cooldown == 0:
+		_pick_up(player)
+	if _cooldown == 0:
+		energy = minf(1.0, energy + REGEN)
+	queue_redraw()
+
+
+func reset(player: PLAYER) -> void:
+	if holding:
+		_release(player, true)
+	if is_instance_valid(_recent_throw):
+		_recent_throw.collision_layer = BLOCK_LAYER
+		_recent_throw.set_collision_mask_value(2, true)
+	_recent_throw = null
+	target = null
+	_active = false
+	_cooldown = 0
+	energy = 1.0
+	queue_redraw()
+
+
+func discard_block(player: PLAYER) -> void:
+	if holding:
+		_release(player, true)
+	target = null
+	_recent_throw = null
+
+
+func _can_select(block: RigidBody2D) -> bool:
+	var offset := block.global_position - _origin
+	return offset.length_squared() < PICKUP_REACH * PICKUP_REACH \
+		and _aim.dot(offset.normalized()) > cos(HALF_ARC) \
+		and _clear_path(block.global_position)
+
+
+func _clear_path(point: Vector2) -> bool:
+	var ray := PhysicsRayQueryParameters2D.create(_origin, point, TERRAIN_LAYER)
+	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _pick_up(player: PLAYER) -> void:
+	if target == _recent_throw:
+		_recent_throw = null
+	player.motion = (5.0 * player.motion + target.mass * target.linear_velocity / TICKS_PER_SECOND) / (5.0 + target.mass)
+	player.carried_mass = target.mass
+	holding = true
+	target.collision_layer = 0
+	target.collision_mask = 0
+	target.freeze = true
+
+
+func _carry(player: PLAYER, pressed: bool) -> void:
+	energy = maxf(0.0, energy - REGEN)
+	target.global_position = _origin + HOLD_DISTANCE * _aim
+	target.rotation += 0.01 / target.mass
+	if pressed:
+		if energy <= REGEN:
+			_release(player, true)
+			return
+		charge += 0.5 / target.mass
+		if charge < 6.0:
+			energy = maxf(0.0, energy - REGEN)
+	elif charge > 0.0:
+		_release(player, false)
+
+
+func _release(player: PLAYER, forced_drop: bool) -> void:
+	var speed := 0.0 if forced_drop else _throw_speed()
+	var inherited: Vector2 = player.motion * (1.0 if forced_drop else 0.5)
+	target.freeze = false
+	target.sleeping = false
+	_cooldown = 16 if forced_drop else 21
+	target.collision_layer = BLOCK_LAYER if forced_drop else THROWN_LAYER
+	target.collision_mask = TERRAIN_LAYER | BLOCK_LAYER
+	target.set_collision_mask_value(2, forced_drop)
+	target.linear_velocity = (inherited + _aim * speed) * TICKS_PER_SECOND
+	if not forced_drop:
+		_recent_throw = target
+		_solidify_ticks = 12
+	var recoil := _aim * speed * sqrt(target.mass)
+	player.motion -= Vector2(recoil.x / (30.0 if player.crouched else 10.0), recoil.y / 30.0)
+	player.carried_mass = 0.0
+	holding = false
+	target = null
+	charge = 0.0
+
+
+func _throw_speed() -> float:
+	var speed := 80.0 * minf(charge / 5.0, 1.0) * minf(0.85, 0.8 / pow(target.mass, 0.25))
+	if not _clear_path(target.global_position):
+		return 0.0
+	var collision := target.get_child(0) as CollisionShape2D
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = collision.shape
+	query.transform = collision.global_transform
+	query.collision_mask = TERRAIN_LAYER
+	if not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty():
+		return speed * 0.7
+	return speed
+
+
+func _restore_player_collision(player_position: Vector2) -> void:
+	if not is_instance_valid(_recent_throw):
+		return
+	_solidify_ticks -= 1
+	if _solidify_ticks > 0:
+		return
+	if _recent_throw.global_position.distance_squared_to(player_position) > 10000.0:
+		_recent_throw.collision_layer = BLOCK_LAYER
+		_recent_throw.set_collision_mask_value(2, true)
+		_recent_throw = null
+	else:
+		_solidify_ticks = 3
+
+
+func _draw() -> void:
+	var meter_position := _origin + Vector2(-30, -50)
+	draw_rect(Rect2(meter_position, Vector2(60, 10)), Color(0, 0, 0, 0.4))
+	draw_rect(Rect2(meter_position, Vector2(60 * energy, 10)), Color("#00ccff"))
+	if _active and energy > REGEN:
+		_draw_field()
+		draw_line(_origin + _aim * 15.0, _origin + _aim * FIELD_RANGE, Color(0.47, 0.67, 1.0, 0.6), 1.0, true)
+	if is_instance_valid(target):
+		var corners := PackedVector2Array()
+		for corner in [Vector2(-25, -25), Vector2(25, -25), Vector2(25, 25), Vector2(-25, 25)]:
+			corners.append(target.global_transform * corner)
+		draw_colored_polygon(corners, Color(0.74, 0.84, 0.9, 0.6))
+		for index in corners.size():
+			draw_colored_polygon(PackedVector2Array([_origin + _aim * 15.0,
+				corners[index], corners[(index + 1) % corners.size()]]), Color(0.43, 0.67, 0.78, 0.23))
+
+
+func _draw_field() -> void:
+	var angle := _aim.angle()
+	var outline := PackedVector2Array()
+	for index in 25:
+		outline.append(_origin + FIELD_RANGE * Vector2.from_angle(angle + lerpf(-HALF_ARC, HALF_ARC, index / 24.0)))
+	var aim_point := _origin + _aim * 13.0
+	var control := _origin + FIELD_RANGE * 0.6 * Vector2.from_angle(angle + HALF_ARC * 0.75)
+	var far_edge := outline[24]
+	for index in range(1, 9):
+		var weight := index / 8.0
+		outline.append(far_edge.lerp(control, weight).lerp(control.lerp(aim_point, weight), weight))
+	control = _origin + FIELD_RANGE * 0.6 * Vector2.from_angle(angle - HALF_ARC * 0.75)
+	far_edge = outline[0]
+	for index in range(1, 8):
+		var weight := index / 8.0
+		outline.append(aim_point.lerp(control, weight).lerp(control.lerp(far_edge, weight), weight))
+	draw_colored_polygon(outline, Color(0.43, 0.67, 0.78, energy * (0.075 if target != null else 0.23)))
+	draw_arc(_origin, FIELD_RANGE, angle - HALF_ARC, angle + HALF_ARC,
+		24, Color(0.43, 0.78, 0.92, 0.34 if target != null else 0.7), 2.0, true)
