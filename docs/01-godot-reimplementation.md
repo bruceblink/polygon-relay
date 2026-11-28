@@ -69,6 +69,13 @@
 
 第十五关 `stack` 已按原版加入十五块随机尺寸的落下方块、受伤时的治疗补给、斜台和高处出口。无界面测试验证 Missile 接续、力场拾取和释放、空斜台无法直接跳上高处、预置叠放方块可以起跳过关，以及最后一关从出口淡出回到标题。Windows 窗口核验 960×540 下十五关的双列选关、Stack 开场提示和方块下落。仅用输入从开场搬运并叠放方块的完整实机通关、原版随机堆叠轨迹和淡出曲线仍待核验。
 
+### 正式开局实施顺序
+
+1. 先复刻普通模式的关卡顺序。用固定基准的 `js/index.js` 和 `js/level.js` 运行对照样本，核验种子、镜像判定、候选池、短池重复和专用关插入。分支关从原版独立的随机来源选出。通过 `res://tests/run_route.gd` 和 `git diff --check` 后单独提交。此步的回退范围是路线生成器、对照测试和本段记录。
+2. 将路线接入标题正式入口。按批次复刻 `initial` 的地形、线缆、补给和首次出门选择。随后接入首个常规关并核验进出关卡和装备延续。实验模式和社区选关随对应功能接入。
+
+路线生成器已用 Godot 4.7.2 对照原版函数的输出。验证样本包括可镜像种子、带中文和扩展字符的种子、两关和单关候选池、社区及本地关卡加入、空池回退。普通流程包含 14 个关卡，其中 `initial` 后有九个普通关、`reactor`、一个分支关、`subway` 和 `final`。生成器可用于正式开局，标题入口和实际关卡切换待接入。
+
 ### 验证和冻结
 
 1. 用原版实际运行记录对照结果。每个案例记录基准提交、关卡、分辨率、难度、种子、鼠标位置和输入顺序，保存输出值、状态变化或画面。
@@ -103,6 +110,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/matter_wave_traini
 godot --headless --path . --fixed-fps 60 --script res://tests/missile_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/stack_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/training_menu.gd
+godot --headless --path . --script res://tests/run_route.gd
 godot --path . --windowed
 git diff --check
 ```
