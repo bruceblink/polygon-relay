@@ -51,7 +51,9 @@
 
 第六关 `throwAt` 已接入两只 Starter、可投掷残骸和清敌开门。自动测试核验 Throw 出口进入本关、低速撞击只推开敌人、两次高速投掷分别击败敌人、门只在清敌后上移，以及最后出门。Windows 窗口验证了选关和关卡开场。原版的随机掉落、搬运方块时与敌人的接触偏转、两端物理接触时序的逐步比对待补。
 
-第七关 `deflect` 已接入落弹通道。对照原版 `js/level2.js` 的地形、32 发预置落弹、每 5 步补充一发和受击重试，以及 `js/player.js` 的方向判定、能量消耗和反向发射。无界面测试核验生成、瞄准偏转、反射方块过期、受击回起点并回满能量、提示触发和出口。Windows 窗口核验选关、落弹画面和暂停。两端的随机弹道、受击和碰撞反馈待逐步比对。下一关是 `heal`。
+第七关 `deflect` 已接入落弹通道。对照原版 `js/level2.js` 的地形、32 发预置落弹、每 5 步补充一发和受击重试，以及 `js/player.js` 的方向判定、能量消耗和反向发射。无界面测试核验生成、瞄准偏转、反射方块过期、受击回起点并回满能量、提示触发和出口。Windows 窗口核验选关、落弹画面和暂停。两端的随机弹道、受击和碰撞反馈待逐步比对。
+
+第八关 `heal` 已接入生命值、治疗球和满血开门。对照原版 `js/level2.js` 的地形、25% 初始生命和三个治疗球，以及 `js/player.js`、`js/powerup.js` 的吸取判定、治疗量和溢出规则。无界面测试核验 Deflect 进入 Heal、接触不会拾取、力场按距离及方向吸取、治疗量、溢出球、血条、门和出口。Windows 窗口核验选关、初始血条、治疗球、提示和关闭的出口门。治疗球反弹轨迹及提示、治疗数字的样式细节待与原版逐步比对。下一关是 `fire`。
 
 ### 验证和冻结
 
@@ -78,6 +80,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/movement_training.
 godot --headless --path . --fixed-fps 60 --script res://tests/field_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/throw_at_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/deflect_training.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/heal_training.gd
 godot --path . --windowed
 git diff --check
 ```

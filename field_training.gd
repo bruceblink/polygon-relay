@@ -4,6 +4,7 @@ const FIELD := preload("res://field_manipulator.gd")
 const BLOCK := preload("res://field_block.gd")
 const STARTER := preload("res://starter_enemy.gd")
 const PLAYER := preload("res://player.gd")
+const HEAL_ORB := preload("res://heal_orb.gd")
 
 const BUTTON_WIDTH := 126.0
 const DOOR_TRAVEL := 185.0
@@ -16,6 +17,7 @@ var enemies: Array[STARTER] = []
 var _blocks: Array[BLOCK] = []
 var door: AnimatableBody2D
 var block_on_button := false
+var heal_orbs: Array[HEAL_ORB] = []
 
 var _button: Vector2
 var _door_rect: Rect2
@@ -24,10 +26,14 @@ var _block_shape := PackedVector2Array()
 var _cleanup_y := -INF
 var _pressed := false
 var _uses_button := false
+var _uses_heal := false
 var _player: PLAYER
 var _hurt_cooldown := 0
 var player_health := 1.0
 var _impacts: Array[Vector4] = []
+var _heal_flash := 0
+var _heal_display := 0
+var _heal_amount := 0
 
 
 func block_completes_instruction() -> bool:
@@ -38,9 +44,9 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 	var data: Dictionary = room.field_puzzle
 	_player = player
 	_uses_button = room.has("button")
+	_uses_heal = room.has("heal_orbs")
 	_cleanup_y = room.get("block_cleanup_y", -INF)
 	_door_rect = data.door
-	_replacement_center = data.respawn_block
 	if _uses_button:
 		_button = room.button
 		var button_base := CollisionPolygon2D.new()
@@ -53,12 +59,18 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 	door.position = _door_rect.get_center()
 	_add_rectangle(door, _door_rect.size)
 	add_child(door)
-	var spawn: Rect2 = data.block
-	var half := spawn.size * 0.5
-	_block_shape = PackedVector2Array([
-		-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y),
-	])
-	block = _spawn_block(spawn.get_center(), _block_shape)
+	if data.has("block"):
+		_replacement_center = data.respawn_block
+		var spawn: Rect2 = data.block
+		var half := spawn.size * 0.5
+		_block_shape = PackedVector2Array([
+			-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y),
+		])
+		block = _spawn_block(spawn.get_center(), _block_shape)
+	if _uses_heal:
+		player_health = 0.25
+		for entry: Vector3 in room.heal_orbs:
+			_spawn_heal(Vector2(entry.x, entry.y), entry.z)
 	for entry: Vector3 in room.get("enemies", []):
 		var enemy := STARTER.new()
 		enemy.setup(Vector2(entry.x, entry.y), entry.z, levels_cleared)
@@ -76,19 +88,62 @@ func advance(player: PLAYER, pressed: bool) -> void:
 			enemies.remove_at(index)
 		else:
 			enemy.advance(player.position)
-	_clear_escaped_block(player)
+	if not _blocks.is_empty():
+		_clear_escaped_block(player)
 	if _uses_button:
 		_update_button(player)
 	else:
-		_pressed = enemies.is_empty()
+		_pressed = player_health == 1.0 if _uses_heal else enemies.is_empty()
 	_update_door()
 	field.advance(player.look_origin(), player.aim_angle, pressed, _blocks, enemies, player)
+	if _uses_heal:
+		_update_heal(player)
 	_update_player_contact(player)
 	for index in range(_impacts.size() - 1, -1, -1):
 		_impacts[index].w -= 1.0
 		if _impacts[index].w <= 0.0:
 			_impacts.remove_at(index)
 	queue_redraw()
+
+
+func _spawn_heal(at: Vector2, radius: float, launch := Vector2.ZERO) -> void:
+	var orb := HEAL_ORB.new()
+	orb.setup(at, radius, launch)
+	heal_orbs.append(orb)
+	add_child(orb)
+
+
+# 教学使用默认治疗倍率。每步至多收取一颗，溢出超过 20% 时生成一颗剩余治疗球。
+func _update_heal(player: PLAYER) -> void:
+	_heal_flash = maxi(0, _heal_flash - 2)
+	_heal_display = maxi(0, _heal_display - 1)
+	for orb in heal_orbs:
+		orb.age += 1
+		orb.queue_redraw()
+	var origin := player.look_origin()
+	for orb in heal_orbs:
+		var offset := origin - orb.position
+		var distance_squared := offset.length_squared() + 10.0
+		if orb.age < 10 or not field.can_pull_power_up(orb.position, distance_squared):
+			continue
+		orb.pull(offset, sqrt(distance_squared))
+		if distance_squared >= 5000.0 or 1.0 - player_health <= 0.01:
+			continue
+		var previous := player_health
+		var total := previous + (orb.radius / 40.0) ** 2
+		player_health = minf(1.0, total)
+		player.motion += orb.linear_velocity / PLAYER.TICK_RATE * (4.0 * orb.mass / 5.0)
+		_heal_amount = ceili(100.0 * (player_health - previous))
+		_heal_flash = 25
+		_heal_display = 60
+		var at := orb.position
+		heal_orbs.erase(orb)
+		remove_child(orb)
+		orb.queue_free()
+		if total > 1.2:
+			var launch := Vector2(randf_range(-7.5, 7.5), randf_range(-12.0, -3.0)) * PLAYER.TICK_RATE
+			_spawn_heal(at, minf(1.0, total - 1.0) * 40.0, launch)
+		break
 
 
 func _update_player_contact(player: PLAYER) -> void:
@@ -219,3 +274,11 @@ func _draw() -> void:
 	draw_rect(Rect2(door.position - _door_rect.size / 2.0, _door_rect.size), Color("#666666"))
 	for impact in _impacts:
 		draw_circle(Vector2(impact.x, impact.y), impact.z, Color(0.0, 0.0, 0.0, 0.7), true, -1.0, true)
+	if _heal_flash > 4:
+		draw_circle(_player.look_origin(), _heal_flash, Color(HEAL_ORB.COLOR, 0.25), true, -1.0, true)
+	if _heal_display > 0:
+		var font := ThemeDB.fallback_font
+		var number := "+%d" % _heal_amount
+		var rise := 13.0 + (60.0 - _heal_display) * 0.6
+		draw_string(font, _player.look_origin() - Vector2(12, rise), number,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(HEAL_ORB.COLOR, minf(1.0, _heal_display / 20.0)))

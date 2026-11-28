@@ -85,7 +85,7 @@ func _run() -> void:
 			break
 		await physics_frame
 	Input.action_release(&"walk_right")
-	if not _expect(_game._room_index == -1 and _game._completed, "The player reaches and charges the Deflect exit"):
+	if not _expect(_game._room_index == 7, "The player charges the Deflect exit and starts Heal"):
 		return
 	print("Deflect passed: projectile rain, pause, directional reflection, lifetime, retry, hint and exit.")
 	quit()

@@ -96,6 +96,19 @@ const ROOMS := [
 		"base": [Vector2(650, -26.190476), Vector2(1250, -26.190476),
 			Vector2(1350, 23.809524), Vector2(550, 23.809524)],
 	},
+	{
+		"title": "Heal", "spawn": Vector2(60, -50),
+		"room": Rect2(1600, -400, 400, 400), "hint_position": Vector2(750, 100),
+		"field_lesson": "heal", "field_puzzle": {"door": Rect2(1612.5, -175, 25, 190)},
+		"heal_orbs": [Vector3(875, -40, 15), Vector3(1075, -50, 25), Vector3(1275, -65, 35)],
+		"terrain": [
+			Rect2(10, -10, 100, 20), Rect2(-250, 0, 3500, 1800),
+			Rect2(1575, 0, 500, 100), Rect2(-250, -2800, 3500, 2200),
+			Rect2(700, -8, 50, 25), Rect2(725, -16, 75, 25),
+			Rect2(1375, -16, 50, 50), Rect2(1400, -8, 50, 25),
+			Rect2(750, -24, 650, 100), Rect2(1600, -400, 50, 225),
+		],
+	},
 ]
 
 const COMMON_TERRAIN := [

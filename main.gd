@@ -22,6 +22,8 @@ const THROW_HINTS := [
 ]
 const THROW_AT_HINTS := ["throw the block at the mobs to open the door"]
 const DEFLECT_HINTS := ["use your field to deflect the mobs"]
+const HEAL_INTRO := "your health is displayed in the top left corner"
+const HEAL_HINTS := ["use your field to pick up heal orbs until your health is full"]
 
 var _player := PLAYER.new()
 var _camera := Camera2D.new()
@@ -43,6 +45,10 @@ var _jump_queued := false
 var _field_queued := false
 var _cursor := Vector2.ZERO
 var _clock_text := ""
+var _health_bar_target := 0.0
+var _health_bar_from := 0.0
+var _health_bar_width := 0.0
+var _health_bar_age := 1.0
 var _entrance_outline: PackedVector2Array
 var _exit_outline: PackedVector2Array
 
@@ -142,6 +148,10 @@ func _load_room(index: int, advancing: bool = false) -> void:
 	_field_queued = false
 	_exit_ticks = 0
 	_edge_zoom = 1.0
+	_health_bar_target = 0.0
+	_health_bar_from = 0.0
+	_health_bar_width = 0.0
+	_health_bar_age = 1.0
 	_clock_text = "%.0f s" % Time.get_unix_time_from_system()
 
 	_terrain = StaticBody2D.new()
@@ -237,9 +247,17 @@ func _physics_process(_delta: float) -> void:
 		return
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _room_index < 0:
 		return
+	if _room.has("heal_orbs"):
+		var width := floorf(300.0 * _field_training.player_health ** 1.4)
+		if width != _health_bar_target:
+			_health_bar_from = _health_bar_width
+			_health_bar_target = width
+			_health_bar_age = 0.0
+		_health_bar_age = minf(1.0, _health_bar_age + delta)
+		_health_bar_width = lerpf(_health_bar_from, _health_bar_target, ease(_health_bar_age, 0.45))
 	_player.queue_redraw()
 	_foreground.queue_redraw()
 	_hud.queue_redraw()
@@ -266,6 +284,8 @@ func _advance_field_instruction(pressed: bool) -> void:
 			next = 1 if _player.position.x > 1350.0 else next
 		"throw_at":
 			next = int(_field_training.enemies.is_empty())
+		"heal":
+			next = int(_field_training.player_health == 1.0)
 		_:
 			var field := _field_training.field
 			match _field_instruction:
@@ -339,6 +359,8 @@ func _draw() -> void:
 	if _room.has("field_lesson"):
 		var hints := _field_hints()
 		world_hint = hints[_field_instruction] if _field_instruction < hints.size() else ""
+		if _room.has("heal_orbs") and _field_instruction == 0:
+			world_hint = "pick up heal orbs until your health is full"
 	elif _instruction_done:
 		world_hint = WALK_HINT if _room_index == 0 else ""
 	else:
@@ -381,6 +403,8 @@ func _draw_hud() -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 19, TERRAIN_COLOR)
 		return
 	_draw_instruction(size)
+	if _room.has("heal_orbs"):
+		_draw_health_bar()
 	if _is_paused:
 		_hud.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.32))
 		var label := "paused  ·  P to resume  ·  Esc for title"
@@ -399,6 +423,8 @@ func _draw_instruction(size: Vector2) -> void:
 	if _room.has("field_lesson"):
 		var hints := _field_hints()
 		crossed = _field_instruction
+		if _room.has("heal_orbs") and _field_instruction == 0:
+			lines.append(HEAL_INTRO)
 		for index in mini(_field_instruction + 1, hints.size()):
 			lines.append(hints[index])
 	else:
@@ -440,5 +466,16 @@ func _field_hints() -> Array:
 			return THROW_AT_HINTS
 		"deflect":
 			return DEFLECT_HINTS
+		"heal":
+			return HEAL_HINTS
 		_:
 			return HOLD_HINTS
+
+
+func _draw_health_bar() -> void:
+	var at := Vector2(15.0, 15.0)
+	_hud.draw_rect(Rect2(at, Vector2(300.0, 20.0)), Color(0.0, 0.2, 0.133, 0.1))
+	var fill := Color("#09f5a6")
+	_hud.draw_rect(Rect2(at, Vector2(_health_bar_width, 20.0)), fill)
+	var edge := fill if _field_training.player_health == 1.0 else Color("#33a27d")
+	_hud.draw_rect(Rect2(at + Vector2(_health_bar_width, 0.0), Vector2(2.0, 20.0)), edge)

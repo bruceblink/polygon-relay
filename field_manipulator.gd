@@ -34,6 +34,11 @@ func position_meter(origin: Vector2) -> void:
 	queue_redraw()
 
 
+func can_pull_power_up(point: Vector2, distance_squared: float) -> bool:
+	return _active and distance_squared < 200000.0 and _clear_path(point) \
+		and (distance_squared < 10000.0 or _aim.dot(_origin.direction_to(point)) > cos(HALF_ARC))
+
+
 # 方块被搬运时随玩家位置更新。释放后由 Godot 物理处理重力和碰撞。
 func advance(origin: Vector2, aim_angle: float, pressed: bool, blocks: Array[BLOCK],
 	enemies: Array[STARTER], player: PLAYER, projectiles: Array[PROJECTILE] = []) -> void:
