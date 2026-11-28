@@ -73,6 +73,17 @@ const ROOMS := [
 		"field_lesson": "throw", "block_cleanup_y": -350.0, "open_exit_roof": true,
 		"terrain": FIELD_ROOM_TERRAIN + [Rect2(1790, -600, 250, 225), Rect2(1625, -400, 400, 50)],
 	},
+	{
+		"title": "ThrowAt", "spawn": Vector2(60, -50),
+		"room": Rect2(1600, -400, 400, 400), "hint_position": Vector2(750, 100),
+		"field_lesson": "throw_at", "block_cleanup_y": -350.0, "open_exit_roof": true,
+		"field_puzzle": {
+			"block": Rect2(1025, -75, 60, 60), "respawn_block": Vector2(1055, -520),
+			"door": Rect2(1612.5, -175, 25, 190),
+		},
+		"enemies": [Vector3(425, -350, 35), Vector3(800, -350, 44)],
+		"terrain": FIELD_ROOM_TERRAIN + [Rect2(1600, -600, 425, 250)],
+	},
 ]
 
 const COMMON_TERRAIN := [

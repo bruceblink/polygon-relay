@@ -19,6 +19,7 @@ const THROW_HINTS := [
 	"hold your field down to charge up then release to throw a block",
 	"throw the block onto the button",
 ]
+const THROW_AT_HINTS := ["throw the block at the mobs to open the door"]
 
 var _player := PLAYER.new()
 var _camera := Camera2D.new()
@@ -126,7 +127,7 @@ func _show_title(completed: bool = false) -> void:
 	_resize()
 
 
-func _load_room(index: int) -> void:
+func _load_room(index: int, advancing: bool = false) -> void:
 	get_tree().paused = false
 	_close_terrain()
 	_room_index = index
@@ -155,7 +156,7 @@ func _load_room(index: int) -> void:
 	if _room.has("field_puzzle"):
 		_field_training = FIELD_TRAINING.new()
 		add_child(_field_training)
-		_field_training.setup(_room.field_puzzle, _room.button, _room.get("block_cleanup_y", -INF), _terrain)
+		_field_training.setup(_room, _terrain, _player, int(advancing))
 	var spawn: Vector2 = _room.spawn
 	_entrance_outline = _arch(spawn + Vector2(-50.0, 20.0), 30.0, 170.0)
 	_exit_outline = _arch(TUTORIAL.EXIT, 20.0, 170.6667)
@@ -215,7 +216,7 @@ func _physics_process(_delta: float) -> void:
 		if _room_index + 1 == TUTORIAL.ROOMS.size():
 			_show_title(true)
 		else:
-			_load_room(_room_index + 1)
+			_load_room(_room_index + 1, true)
 		return
 
 
@@ -246,10 +247,18 @@ func _advance_field_instruction(pressed: bool) -> void:
 	var field := _field_training.field
 	match _field_instruction:
 		0:
-			if (field.holding if lesson == "throw" else pressed):
+			var completed := false
+			match lesson:
+				"throw":
+					completed = field.holding
+				"throw_at":
+					completed = _field_training.enemies.is_empty()
+				_:
+					completed = pressed
+			if completed:
 				next = 1
 		1:
-			if (field.charge > 2.0 if lesson == "throw" else field.holding):
+			if lesson != "throw_at" and (field.charge > 2.0 if lesson == "throw" else field.holding):
 				next = 2
 		2:
 			if _field_training.block_completes_instruction():
@@ -407,4 +416,10 @@ func _draw_instruction(size: Vector2) -> void:
 
 
 func _field_hints() -> Array:
-	return THROW_HINTS if _room.field_lesson == "throw" else HOLD_HINTS
+	match _room.field_lesson:
+		"throw":
+			return THROW_HINTS
+		"throw_at":
+			return THROW_AT_HINTS
+		_:
+			return HOLD_HINTS

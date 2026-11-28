@@ -1,39 +1,51 @@
 extends Node2D
 
 const FIELD := preload("res://field_manipulator.gd")
+const BLOCK := preload("res://field_block.gd")
+const STARTER := preload("res://starter_enemy.gd")
 const PLAYER := preload("res://player.gd")
 
 const BUTTON_WIDTH := 126.0
 const DOOR_TRAVEL := 185.0
 const DOOR_STEP := 3.0
 const BUTTON_TOP := -8.588235
-const BLOCK_SIZE := Vector2(50, 50)
-const BLOCK_GRAVITY := 2400.0
 
 var field := FIELD.new()
-var block: RigidBody2D
+var block: BLOCK
+var enemies: Array[STARTER] = []
+var _blocks: Array[BLOCK] = []
 var door: AnimatableBody2D
 var block_on_button := false
 
 var _button: Vector2
 var _door_rect: Rect2
 var _replacement_center: Vector2
+var _block_shape := PackedVector2Array()
 var _cleanup_y := -INF
 var _pressed := false
+var _uses_button := false
+var _player: PLAYER
+var _hurt_cooldown := 0
+var player_health := 1.0
+var _impacts: Array[Vector4] = []
 
 
 func block_completes_instruction() -> bool:
 	return block_on_button and block.position.distance_squared_to(_button + Vector2(2, -11)) < 10000.0
 
 
-func setup(data: Dictionary, button_position: Vector2, cleanup_y: float, terrain: StaticBody2D) -> void:
-	_button = button_position
-	_cleanup_y = cleanup_y
+func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_cleared: int) -> void:
+	var data: Dictionary = room.field_puzzle
+	_player = player
+	_uses_button = room.has("button")
+	_cleanup_y = room.get("block_cleanup_y", -INF)
 	_door_rect = data.door
 	_replacement_center = data.respawn_block
-	var button_base := CollisionPolygon2D.new()
-	button_base.polygon = _button_base()
-	terrain.add_child(button_base)
+	if _uses_button:
+		_button = room.button
+		var button_base := CollisionPolygon2D.new()
+		button_base.polygon = _button_base()
+		terrain.add_child(button_base)
 	door = AnimatableBody2D.new()
 	door.collision_layer = FIELD.BLOCK_LAYER
 	door.collision_mask = 0
@@ -42,39 +54,117 @@ func setup(data: Dictionary, button_position: Vector2, cleanup_y: float, terrain
 	_add_rectangle(door, _door_rect.size)
 	add_child(door)
 	var spawn: Rect2 = data.block
-	_spawn_block(spawn.get_center())
+	var half := spawn.size * 0.5
+	_block_shape = PackedVector2Array([
+		-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y),
+	])
+	block = _spawn_block(spawn.get_center(), _block_shape)
+	for entry: Vector3 in room.get("enemies", []):
+		var enemy := STARTER.new()
+		enemy.setup(Vector2(entry.x, entry.y), entry.z, levels_cleared)
+		add_child(enemy)
+		enemies.append(enemy)
 	add_child(field)
 
 
 func advance(player: PLAYER, pressed: bool) -> void:
-	if (block.position.x > 1675.0 and block.position.y > _cleanup_y) or block.position.y > 3000.0:
-		field.discard_block(player)
-		remove_child(block)
-		block.queue_free()
-		_spawn_block(_replacement_center)
-	_update_button(player)
+	_hurt_cooldown = maxi(0, _hurt_cooldown - 1)
+	for index in range(enemies.size() - 1, -1, -1):
+		var enemy := enemies[index]
+		if enemy.health < 0.01:
+			_replace_enemy(enemy)
+			enemies.remove_at(index)
+		else:
+			enemy.advance(player.position)
+	_clear_escaped_block(player)
+	if _uses_button:
+		_update_button(player)
+	else:
+		_pressed = enemies.is_empty()
 	_update_door()
-	field.advance(player.look_origin(), player.aim_angle, pressed, block, player)
+	field.advance(player.look_origin(), player.aim_angle, pressed, _blocks, enemies, player)
+	_update_player_contact(player)
+	for index in range(_impacts.size() - 1, -1, -1):
+		_impacts[index].w -= 1.0
+		if _impacts[index].w <= 0.0:
+			_impacts.remove_at(index)
 	queue_redraw()
 
 
-func _spawn_block(center: Vector2) -> void:
-	block = RigidBody2D.new()
-	block.process_mode = Node.PROCESS_MODE_PAUSABLE
-	block.position = center
-	block.mass = BLOCK_SIZE.x * BLOCK_SIZE.y * 0.001
-	block.gravity_scale = BLOCK_GRAVITY / float(ProjectSettings.get_setting("physics/2d/default_gravity"))
-	block.linear_damp_mode = RigidBody2D.DAMP_MODE_REPLACE
-	block.linear_damp = 0.06
-	block.continuous_cd = RigidBody2D.CCD_MODE_CAST_SHAPE
-	block.collision_layer = FIELD.BLOCK_LAYER
-	block.collision_mask = FIELD.TERRAIN_LAYER | FIELD.PLAYER_LAYER | FIELD.BLOCK_LAYER
-	var material := PhysicsMaterial.new()
-	material.friction = 0.05
-	material.bounce = 0.0
-	block.physics_material_override = material
-	_add_rectangle(block, BLOCK_SIZE)
-	add_child(block)
+func _update_player_contact(player: PLAYER) -> void:
+	if _hurt_cooldown != 0:
+		return
+	for index in player.get_slide_collision_count():
+		var enemy := player.get_slide_collision(index).get_collider() as STARTER
+		if enemy == null or enemy.stun_ticks != 0 or enemy.health < 0.01:
+			continue
+		var away := enemy.position.direction_to(player.position) * 8.0
+		enemy.notice(player.position)
+		player.motion += away
+		enemy.linear_velocity -= away * PLAYER.TICK_RATE
+		player_health -= clampf(0.025 * sqrt(enemy.mass), 0.05, 0.3) * 0.35 * 0.5
+		_hurt_cooldown = 31
+		break
+
+
+func _clear_escaped_block(player: PLAYER) -> void:
+	for candidate in _blocks:
+		if (candidate.position.x > 1675.0 and candidate.position.y > _cleanup_y) or candidate.position.y > 3000.0:
+			field.discard_block(candidate, player)
+			_blocks.erase(candidate)
+			remove_child(candidate)
+			candidate.queue_free()
+			break
+	if _blocks.is_empty():
+		_spawn_block(_replacement_center, _block_shape)
+	block = _blocks[0]
+
+
+func _spawn_block(center: Vector2, points: PackedVector2Array) -> BLOCK:
+	var created := BLOCK.new()
+	created.setup(center, points, _player)
+	created.enemy_impact.connect(_show_impact)
+	_blocks.append(created)
+	add_child(created)
+	return created
+
+
+func _show_impact(at: Vector2, damage: float) -> void:
+	_impacts.append(Vector4(at.x, at.y, log(damage + 1.1) * 40.0 + 3.0, 8.0))
+
+
+func _replace_enemy(enemy: STARTER) -> void:
+	# 原版敌人死亡后保留可搬运的残骸。分裂时各块按面积质心创建。
+	if randf() < 0.25:
+		var cut := randi_range(3, 4)
+		var first := enemy.vertices.slice(0, cut + 1)
+		var second := enemy.vertices.slice(cut)
+		second.append(enemy.vertices[0])
+		_spawn_remnant(enemy, first)
+		_spawn_remnant(enemy, second)
+	else:
+		_spawn_remnant(enemy, enemy.vertices)
+	remove_child(enemy)
+	enemy.queue_free()
+
+
+func _spawn_remnant(enemy: STARTER, points: PackedVector2Array) -> void:
+	var weighted_center := Vector2.ZERO
+	var twice_area := 0.0
+	for index in points.size():
+		var first := points[index]
+		var next := points[(index + 1) % points.size()]
+		var area := first.cross(next)
+		weighted_center += (first + next) * area
+		twice_area += area
+	var center := weighted_center / (3.0 * twice_area)
+	var centered := PackedVector2Array()
+	for point in points:
+		centered.append(point - center)
+	var remains := _spawn_block(enemy.transform * center, centered)
+	remains.rotation = enemy.rotation
+	remains.launch(enemy.linear_velocity * 0.5)
+	remains.angular_velocity = enemy.angular_velocity
 
 
 func _add_rectangle(body: PhysicsBody2D, size: Vector2) -> void:
@@ -94,11 +184,7 @@ func _button_base() -> PackedVector2Array:
 
 func _update_button(player: PLAYER) -> void:
 	var strip := Rect2(_button + Vector2(2, -11), Vector2(BUTTON_WIDTH - 2, 3))
-	var corners := _block_corners()
-	var bounds := Rect2(corners[0], Vector2.ZERO)
-	for corner in corners:
-		bounds = bounds.expand(corner)
-	block_on_button = bounds.intersects(strip, true)
+	block_on_button = block.bounds().intersects(strip, true)
 	var head_top := -17.43 if player.crouched else -55.06
 	var player_bounds := Rect2(player.position + Vector2(-25, head_top), Vector2(50, 72.57 - head_top))
 	var pressed := block_on_button or player_bounds.intersects(strip, true)
@@ -119,27 +205,17 @@ func _update_door() -> void:
 	var probe := PhysicsShapeQueryParameters2D.new()
 	probe.shape = (door.get_child(0) as CollisionShape2D).shape
 	probe.transform = Transform2D(0.0, Vector2(door.position.x, next_y))
-	probe.collision_mask = FIELD.PLAYER_LAYER | FIELD.BLOCK_LAYER | FIELD.THROWN_LAYER
+	probe.collision_mask = FIELD.PLAYER_LAYER | FIELD.BLOCK_LAYER | FIELD.THROWN_LAYER | FIELD.ENEMY_LAYER
 	probe.exclude = [door.get_rid()]
 	if get_world_2d().direct_space_state.intersect_shape(probe, 1).is_empty():
 		door.position.y = next_y
 
 
-func _block_corners() -> PackedVector2Array:
-	var corners := PackedVector2Array()
-	for corner: Vector2 in [Vector2(-25, -25), Vector2(25, -25), Vector2(25, 25), Vector2(-25, 25)]:
-		corners.append(block.transform * corner)
-	return corners
-
-
 func _draw() -> void:
-	if not is_instance_valid(block):
-		return
-	draw_rect(Rect2(_button + Vector2(2, -14 if _pressed else -21),
-		Vector2(BUTTON_WIDTH, 25 if _pressed else 20)), Color("#ff6666"))
-	draw_colored_polygon(_button_base(), Color("#444444"))
+	if _uses_button:
+		draw_rect(Rect2(_button + Vector2(2, -14 if _pressed else -21),
+			Vector2(BUTTON_WIDTH, 25 if _pressed else 20)), Color("#ff6666"))
+		draw_colored_polygon(_button_base(), Color("#444444"))
 	draw_rect(Rect2(door.position - _door_rect.size / 2.0, _door_rect.size), Color("#666666"))
-	var corners := _block_corners()
-	draw_colored_polygon(corners, Color(0.55, 0.55, 0.55, 0.85))
-	corners.append(corners[0])
-	draw_polyline(corners, Color("#222222"), 2.0, true)
+	for impact in _impacts:
+		draw_circle(Vector2(impact.x, impact.y), impact.z, Color(0.0, 0.0, 0.0, 0.7), true, -1.0, true)

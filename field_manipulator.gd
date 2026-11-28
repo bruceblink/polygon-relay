@@ -1,18 +1,22 @@
 extends Node2D
 
 const PLAYER := preload("res://player.gd")
+const BLOCK := preload("res://field_block.gd")
+const STARTER := preload("res://starter_enemy.gd")
 const TICKS_PER_SECOND := PLAYER.TICK_RATE
 const HALF_ARC := PI * 0.2
 const FIELD_RANGE := 155.0
 const PICKUP_REACH := 180.0
 const HOLD_DISTANCE := 70.0
 const REGEN := 0.001
+const MIN_DEFLECT_ENERGY := 0.05
 const TERRAIN_LAYER := 1
 const PLAYER_LAYER := 2
 const BLOCK_LAYER := 4
 const THROWN_LAYER := 8
+const ENEMY_LAYER := 16
 
-var target: RigidBody2D
+var target: BLOCK
 var holding := false
 var charge := 0.0
 var energy := 1.0
@@ -21,8 +25,7 @@ var _origin := Vector2.ZERO
 var _aim := Vector2.RIGHT
 var _active := false
 var _cooldown := 0
-var _recent_throw: RigidBody2D
-var _solidify_ticks := 0
+var _throw_checks: Dictionary[BLOCK, int] = {}
 
 
 func position_meter(origin: Vector2) -> void:
@@ -31,8 +34,8 @@ func position_meter(origin: Vector2) -> void:
 
 
 # 方块被搬运时随玩家位置更新。释放后由 Godot 物理处理重力和碰撞。
-func advance(origin: Vector2, aim_angle: float, pressed: bool, block: RigidBody2D,
-	player: PLAYER) -> void:
+func advance(origin: Vector2, aim_angle: float, pressed: bool, blocks: Array[BLOCK],
+	enemies: Array[STARTER], player: PLAYER) -> void:
 	_origin = origin
 	_aim = Vector2.from_angle(aim_angle)
 	_cooldown = maxi(_cooldown - 1, 0)
@@ -43,9 +46,13 @@ func advance(origin: Vector2, aim_angle: float, pressed: bool, block: RigidBody2
 	elif _active:
 		if energy > REGEN:
 			energy -= REGEN
-		target = block if _can_select(block) else null
+		target = _select_block(blocks)
+		if energy > MIN_DEFLECT_ENERGY:
+			_deflect_enemies(enemies, player)
 	elif target != null and _cooldown == 0:
 		_pick_up(player)
+	else:
+		target = null
 	if _cooldown == 0:
 		energy = minf(1.0, energy + REGEN)
 	queue_redraw()
@@ -54,10 +61,7 @@ func advance(origin: Vector2, aim_angle: float, pressed: bool, block: RigidBody2
 func reset(player: PLAYER) -> void:
 	if holding:
 		_release(player, true)
-	if is_instance_valid(_recent_throw):
-		_recent_throw.collision_layer = BLOCK_LAYER
-		_recent_throw.set_collision_mask_value(2, true)
-	_recent_throw = null
+	_throw_checks.clear()
 	target = null
 	_active = false
 	_cooldown = 0
@@ -65,18 +69,24 @@ func reset(player: PLAYER) -> void:
 	queue_redraw()
 
 
-func discard_block(player: PLAYER) -> void:
-	if holding:
-		_release(player, true)
-	target = null
-	_recent_throw = null
+func discard_block(block: BLOCK, player: PLAYER) -> void:
+	if target == block:
+		if holding:
+			_release(player, true)
+		target = null
+	_throw_checks.erase(block)
 
 
-func _can_select(block: RigidBody2D) -> bool:
-	var offset := block.global_position - _origin
-	return offset.length_squared() < PICKUP_REACH * PICKUP_REACH \
-		and _aim.dot(offset.normalized()) > cos(HALF_ARC) \
-		and _clear_path(block.global_position)
+func _select_block(blocks: Array[BLOCK]) -> BLOCK:
+	var selected: BLOCK
+	var reach := PICKUP_REACH
+	for candidate in blocks:
+		var offset := candidate.global_position - _origin
+		var distance := offset.length()
+		if distance < reach and _aim.dot(offset.normalized()) > cos(HALF_ARC) and _clear_path(candidate.global_position):
+			reach = distance + 30.0
+			selected = candidate
+	return selected
 
 
 func _clear_path(point: Vector2) -> bool:
@@ -84,9 +94,32 @@ func _clear_path(point: Vector2) -> bool:
 	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
 
 
+func _deflect_enemies(enemies: Array[STARTER], player: PLAYER) -> void:
+	for enemy in enemies:
+		var offset := enemy.position - _origin
+		if offset.length() - enemy.radius >= FIELD_RANGE or _aim.dot(offset.normalized()) <= cos(HALF_ARC) \
+			or not _clear_path(enemy.position):
+			continue
+		enemy.notice(player.position)
+		var toward_player := enemy.position.direction_to(player.position)
+		var relative := player.motion - enemy.linear_velocity / TICKS_PER_SECOND
+		var mass_root := sqrt(enemy.mass)
+		energy -= 0.025 + mass_root * relative.length() * 0.002
+		_cooldown = 11
+		if energy < MIN_DEFLECT_ENERGY:
+			energy = 0.0
+			_cooldown = 61
+		var speed := 15.0 / mass_root
+		var needed := speed - relative.dot(toward_player)
+		if needed > 0.0:
+			enemy.linear_velocity -= toward_player * needed * TICKS_PER_SECOND
+			player.motion += toward_player * minf(1.0, needed / speed) * mass_root * (0.4 if player.crouched else 4.0)
+		if energy <= MIN_DEFLECT_ENERGY:
+			break
+
+
 func _pick_up(player: PLAYER) -> void:
-	if target == _recent_throw:
-		_recent_throw = null
+	_throw_checks.erase(target)
 	player.motion = (5.0 * player.motion + target.mass * target.linear_velocity / TICKS_PER_SECOND) / (5.0 + target.mass)
 	player.carried_mass = target.mass
 	holding = true
@@ -117,12 +150,11 @@ func _release(player: PLAYER, forced_drop: bool) -> void:
 	target.sleeping = false
 	_cooldown = 16 if forced_drop else 21
 	target.collision_layer = BLOCK_LAYER if forced_drop else THROWN_LAYER
-	target.collision_mask = TERRAIN_LAYER | BLOCK_LAYER
+	target.collision_mask = TERRAIN_LAYER | BLOCK_LAYER | ENEMY_LAYER
 	target.set_collision_mask_value(2, forced_drop)
-	target.linear_velocity = (inherited + _aim * speed) * TICKS_PER_SECOND
+	target.launch((inherited + _aim * speed) * TICKS_PER_SECOND)
 	if not forced_drop:
-		_recent_throw = target
-		_solidify_ticks = 12
+		_throw_checks[target] = 12
 	var recoil := _aim * speed * sqrt(target.mass)
 	player.motion -= Vector2(recoil.x / (30.0 if player.crouched else 10.0), recoil.y / 30.0)
 	player.carried_mass = 0.0
@@ -150,30 +182,27 @@ func _charged_speed() -> float:
 
 
 func _restore_player_collision(player_position: Vector2) -> void:
-	if not is_instance_valid(_recent_throw):
-		return
-	_solidify_ticks -= 1
-	if _solidify_ticks > 0:
-		return
-	if _recent_throw.global_position.distance_squared_to(player_position) > 10000.0:
-		_recent_throw.collision_layer = BLOCK_LAYER
-		_recent_throw.set_collision_mask_value(2, true)
-		_recent_throw = null
-	else:
-		_solidify_ticks = 3
+	for block in _throw_checks.keys():
+		var remaining := _throw_checks[block] - 1
+		if remaining == 0:
+			if block.global_position.distance_squared_to(player_position) > 10000.0:
+				block.collision_layer = BLOCK_LAYER
+				block.set_collision_mask_value(2, true)
+				_throw_checks.erase(block)
+				continue
+			remaining = 3
+		_throw_checks[block] = remaining
 
 
 func _draw() -> void:
 	var meter_position := _origin + Vector2(-30, -50)
 	draw_rect(Rect2(meter_position, Vector2(60, 10)), Color(0, 0, 0, 0.4))
 	draw_rect(Rect2(meter_position, Vector2(60 * energy, 10)), Color("#00ccff"))
-	if _active and energy > REGEN:
+	if _active and energy > MIN_DEFLECT_ENERGY:
 		_draw_field()
 		draw_line(_origin + _aim * 15.0, _origin + _aim * FIELD_RANGE, Color(0.47, 0.67, 1.0, 0.6), 1.0, true)
 	if is_instance_valid(target):
-		var corners := PackedVector2Array()
-		for corner in [Vector2(-25, -25), Vector2(25, -25), Vector2(25, 25), Vector2(-25, 25)]:
-			corners.append(target.global_transform * corner)
+		var corners := target.global_transform * target.vertices
 		draw_colored_polygon(corners, Color(0.74, 0.84, 0.9, 0.6))
 		for index in corners.size():
 			draw_colored_polygon(PackedVector2Array([_origin + _aim * 15.0,

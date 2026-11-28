@@ -128,7 +128,7 @@ func _check_throw() -> bool:
 			break
 		await physics_frame
 	_key(KEY_D, false)
-	return _expect(_game._room_index == -1 and _game._completed, "The exit completes Throw")
+	return _expect(_game._room_index == HOLD + 2, "The exit advances Throw to ThrowAt")
 
 
 func _aim_at(world: Vector2, count: int) -> void:

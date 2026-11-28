@@ -32,7 +32,7 @@ var _step_phase := 0.0
 
 func _ready() -> void:
 	collision_layer = 2
-	collision_mask = 1 | 4
+	collision_mask = 1 | 4 | 16
 	floor_snap_length = 2.0
 	var body := CollisionPolygon2D.new()
 	body.polygon = PackedVector2Array([
