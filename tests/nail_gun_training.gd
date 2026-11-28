@@ -143,12 +143,9 @@ func _select_room_in_small_window() -> bool:
 		and title._room_scroll.visible and title._training.get_global_rect().position.y >= 0.0,
 		"The training launcher remains accessible with ten rooms in a 540-pixel window"):
 		return false
-	_click(menu_rect.get_center(), MOUSE_BUTTON_WHEEL_DOWN)
-	await process_frame
-	await process_frame
 	var option := title._room_buttons.get_child(LESSON) as Button
 	var at := option.get_global_rect().get_center()
-	if not _expect(menu_rect.has_point(at), "Scrolling brings the NailGun button into the training list"):
+	if not _expect(menu_rect.has_point(at), "The NailGun button is visible in the two-column training list"):
 		return false
 	_click(at, MOUSE_BUTTON_LEFT)
 	return _expect(_game._room_index == LESSON, "Clicking the visible NailGun button opens the room")

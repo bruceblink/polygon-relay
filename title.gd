@@ -6,34 +6,51 @@ const TUTORIAL := preload("res://tutorial.gd")
 const INK := Color("#333333")
 const ACTIVE := Color("#00c8ff")
 const FONT := preload("res://ui/arial.tres")
+const BUTTON_SIZE := Vector2(142.0, 46.0)
+const MENU_GAP := 6
+const MENU_MARGIN := 8.0
+const SCROLL_HINT_HEIGHT := 20.0
+const TWO_COLUMN_MIN_WIDTH := 900.0
 
 var _picker := false
 var _menu: VBoxContainer
 var _training: Button
 var _room_scroll: ScrollContainer
-var _room_buttons: VBoxContainer
+var _room_buttons: GridContainer
+var _scroll_hint: Label
 var _preview: Texture2D = preload("res://ui/mouse.svg")
 
 
 func _ready() -> void:
 	_menu = VBoxContainer.new()
-	_menu.add_theme_constant_override("separation", 6)
+	_menu.add_theme_constant_override("separation", MENU_GAP)
 	add_child(_menu)
 	_training = _add_button("training")
+	_training.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_menu.add_child(_training)
 	_training.pressed.connect(_toggle_picker)
 	_room_scroll = ScrollContainer.new()
 	_room_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_room_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_room_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_room_scroll.follow_focus = true
 	_menu.add_child(_room_scroll)
-	_room_buttons = VBoxContainer.new()
-	_room_buttons.add_theme_constant_override("separation", 6)
+	_room_buttons = GridContainer.new()
+	_room_buttons.add_theme_constant_override("h_separation", MENU_GAP)
+	_room_buttons.add_theme_constant_override("v_separation", MENU_GAP)
 	_room_scroll.add_child(_room_buttons)
 	for index in range(TUTORIAL.ROOMS.size()):
 		var button := _add_button(TUTORIAL.ROOMS[index].title)
 		button.pressed.connect(_select.bind(index))
 		_room_buttons.add_child(button)
+	_scroll_hint = Label.new()
+	_scroll_hint.text = "Scroll for more"
+	_scroll_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_scroll_hint.custom_minimum_size.y = SCROLL_HINT_HEIGHT
+	_scroll_hint.add_theme_font_override("font", FONT)
+	_scroll_hint.add_theme_font_size_override("font_size", 15)
+	_scroll_hint.add_theme_color_override("font_color", INK)
+	_menu.add_child(_scroll_hint)
+	_scroll_hint.hide()
 	_room_scroll.hide()
 	get_viewport().size_changed.connect(_position_menu)
 	_position_menu()
@@ -42,7 +59,7 @@ func _ready() -> void:
 func _add_button(title: String) -> Button:
 	var button := Button.new()
 	button.text = title
-	button.custom_minimum_size = Vector2(142.0, 46.0)
+	button.custom_minimum_size = BUTTON_SIZE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_override("font", FONT)
 	button.add_theme_font_size_override("font_size", 25)
@@ -79,10 +96,27 @@ func _select(index: int) -> void:
 
 func _position_menu() -> void:
 	var viewport_size := get_viewport_rect().size
-	var room_height := minf(TUTORIAL.ROOMS.size() * 52.0 - 6.0, maxf(46.0, viewport_size.y - 60.0))
-	_room_scroll.custom_minimum_size = Vector2(142.0, room_height)
-	var menu_height := 46.0 + (room_height + 6.0 if _picker else 0.0)
-	_menu.position = viewport_size - Vector2(146.0, menu_height + 4.0)
+	var row_height := BUTTON_SIZE.y + MENU_GAP
+	var list_available := maxf(0.0, viewport_size.y - BUTTON_SIZE.y - MENU_GAP - MENU_MARGIN * 2.0)
+	var single_column_height := TUTORIAL.ROOMS.size() * row_height - MENU_GAP
+	var columns := 2 if viewport_size.x >= TWO_COLUMN_MIN_WIDTH and single_column_height > list_available else 1
+	_room_buttons.columns = columns
+	var list_height := ceilf(float(TUTORIAL.ROOMS.size()) / columns) * row_height - MENU_GAP
+	var overflow := list_height > list_available
+	var show_hint := _picker and overflow and list_available >= BUTTON_SIZE.y + SCROLL_HINT_HEIGHT + MENU_GAP
+	var hint_space := SCROLL_HINT_HEIGHT + MENU_GAP if show_hint else 0.0
+	var room_height := minf(list_height, list_available - hint_space)
+	var room_width := columns * (BUTTON_SIZE.x + MENU_GAP) - MENU_GAP
+	if overflow:
+		room_width += _room_scroll.get_v_scroll_bar().get_combined_minimum_size().x + 4.0
+	_room_scroll.custom_minimum_size = Vector2(room_width, room_height)
+	_scroll_hint.visible = show_hint
+	var menu_size := BUTTON_SIZE
+	if _picker:
+		menu_size = Vector2(room_width, BUTTON_SIZE.y + MENU_GAP + room_height + hint_space)
+	_menu.reset_size()
+	_menu.size = menu_size
+	_menu.position = (viewport_size - menu_size - Vector2.ONE * MENU_MARGIN).max(Vector2.ZERO)
 
 
 func _process(_delta: float) -> void:
