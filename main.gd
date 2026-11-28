@@ -14,6 +14,11 @@ const HOLD_HINTS := [
 	"release your field on a block to pick it up",
 	"drop the block on the red button to open the door",
 ]
+const THROW_HINTS := [
+	"pick up the block with your field",
+	"hold your field down to charge up then release to throw a block",
+	"throw the block onto the button",
+]
 
 var _player := PLAYER.new()
 var _camera := Camera2D.new()
@@ -25,7 +30,7 @@ var _field_training: FIELD_TRAINING
 var _room: Dictionary
 var _room_index := -1
 var _instruction_done := false
-var _hold_instruction := 0
+var _field_instruction := 0
 var _is_paused := false
 var _completed := false
 var _exit_ticks := 0
@@ -122,11 +127,12 @@ func _show_title(completed: bool = false) -> void:
 
 
 func _load_room(index: int) -> void:
+	get_tree().paused = false
 	_close_terrain()
 	_room_index = index
 	_room = TUTORIAL.ROOMS[index]
 	_instruction_done = false
-	_hold_instruction = 0
+	_field_instruction = 0
 	_is_paused = false
 	_jump_queued = false
 	_field_queued = false
@@ -138,6 +144,8 @@ func _load_room(index: int) -> void:
 	add_child(_terrain)
 	for rect: Rect2 in TUTORIAL.COMMON_TERRAIN:
 		_add_terrain_rectangle(rect)
+	if not _room.get("open_exit_roof", false):
+		_add_terrain_rectangle(TUTORIAL.EXIT_ROOF)
 	for rect: Rect2 in _room.terrain:
 		_add_terrain_rectangle(rect)
 	if _room.has("base"):
@@ -147,7 +155,7 @@ func _load_room(index: int) -> void:
 	if _room.has("field_puzzle"):
 		_field_training = FIELD_TRAINING.new()
 		add_child(_field_training)
-		_field_training.setup(_room.field_puzzle, _terrain)
+		_field_training.setup(_room.field_puzzle, _room.button, _room.get("block_cleanup_y", -INF), _terrain)
 	var spawn: Vector2 = _room.spawn
 	_entrance_outline = _arch(spawn + Vector2(-50.0, 20.0), 30.0, 170.0)
 	_exit_outline = _arch(TUTORIAL.EXIT, 20.0, 170.6667)
@@ -202,7 +210,7 @@ func _physics_process(_delta: float) -> void:
 		var field_pressed := Input.is_action_pressed(&"field") or _field_queued
 		_field_queued = false
 		_field_training.advance(_player, field_pressed)
-		_advance_hold_instruction(field_pressed)
+		_advance_field_instruction(field_pressed)
 	if _update_exit():
 		if _room_index + 1 == TUTORIAL.ROOMS.size():
 			_show_title(true)
@@ -232,20 +240,22 @@ func _update_instruction(right: bool) -> void:
 		queue_redraw()
 
 
-func _advance_hold_instruction(pressed: bool) -> void:
-	var next := _hold_instruction
-	match _hold_instruction:
+func _advance_field_instruction(pressed: bool) -> void:
+	var next := _field_instruction
+	var lesson: String = _room.field_lesson
+	var field := _field_training.field
+	match _field_instruction:
 		0:
-			if pressed:
+			if (field.holding if lesson == "throw" else pressed):
 				next = 1
 		1:
-			if _field_training.field.holding:
+			if (field.charge > 2.0 if lesson == "throw" else field.holding):
 				next = 2
 		2:
-			if _field_training.block_on_button:
+			if _field_training.block_completes_instruction():
 				next = 3
-	if next != _hold_instruction:
-		_hold_instruction = next
+	if next != _field_instruction:
+		_field_instruction = next
 		_clock_text = "%.0f s" % Time.get_unix_time_from_system()
 		queue_redraw()
 
@@ -295,15 +305,20 @@ func _draw() -> void:
 	draw_colored_polygon(_entrance_outline, Color("#cccccc"))
 	for rect: Rect2 in TUTORIAL.COMMON_TERRAIN:
 		draw_rect(rect, TERRAIN_COLOR)
+	if not _room.get("open_exit_roof", false):
+		draw_rect(TUTORIAL.EXIT_ROOF, TERRAIN_COLOR)
 	for rect: Rect2 in _room.terrain:
 		draw_rect(rect, TERRAIN_COLOR)
 	if _room.has("base"):
 		draw_colored_polygon(PackedVector2Array(_room.base), TERRAIN_COLOR)
-	var world_hint: String = _room.hint
+	var world_hint: String
 	if is_instance_valid(_field_training):
-		world_hint = HOLD_HINTS[_hold_instruction] if _hold_instruction < HOLD_HINTS.size() else ""
+		var hints := _field_hints()
+		world_hint = hints[_field_instruction] if _field_instruction < hints.size() else ""
 	elif _instruction_done:
 		world_hint = WALK_HINT if _room_index == 0 else ""
+	else:
+		world_hint = _room.hint
 	var baseline: Vector2 = _room.hint_position
 	var width := HUD_FONT.get_string_size(world_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
 	draw_string(HUD_FONT, baseline - Vector2(width / 2.0, 0.0), world_hint,
@@ -356,9 +371,10 @@ func _draw_instruction(size: Vector2) -> void:
 	var lines: Array[String]
 	var crossed := 0
 	if is_instance_valid(_field_training):
-		crossed = _hold_instruction
-		for index in mini(_hold_instruction + 1, HOLD_HINTS.size()):
-			lines.append(HOLD_HINTS[index])
+		var hints := _field_hints()
+		crossed = _field_instruction
+		for index in mini(_field_instruction + 1, hints.size()):
+			lines.append(hints[index])
 	else:
 		var prompts := ["move ↔ with A and D", "press S to crouch", "hold down W longer to jump higher"]
 		lines.append(prompts[_room_index])
@@ -388,3 +404,7 @@ func _draw_instruction(size: Vector2) -> void:
 		if index < crossed:
 			var width := HUD_FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 			_hud.draw_line(at - Vector2(0.0, 7.0), at + Vector2(width, -7.0), Color("#555555"))
+
+
+func _field_hints() -> Array:
+	return THROW_HINTS if _room.field_lesson == "throw" else HOLD_HINTS

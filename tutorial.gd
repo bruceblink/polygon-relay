@@ -1,5 +1,17 @@
 extends RefCounted
 
+const FIELD_ROOM_TERRAIN := [
+	Rect2(10, -10, 100, 20), Rect2(-250, 50, 3500, 1750),
+	Rect2(-200, 0, 950, 100), Rect2(1575, 0, 500, 100), Rect2(-250, -2800, 3500, 2200),
+	Rect2(725, 12, 50, 25), Rect2(725, 25, 75, 25), Rect2(750, 38, 75, 25),
+	Rect2(1525, 25, 75, 50), Rect2(1500, 38, 50, 25), Rect2(1550, 12, 50, 25),
+	Rect2(1600, -400, 50, 225),
+]
+const FIELD_PUZZLE := {
+	"block": Rect2(1025, -75, 50, 50), "respawn_block": Vector2(1050, -525),
+	"door": Rect2(1612.5, -175, 25, 190),
+}
+
 # 坐标取自基准提交的 js/level2.js。进门与出门使用原脚本的绘制原点。
 const ROOMS := [
 	{
@@ -50,25 +62,23 @@ const ROOMS := [
 	{
 		"title": "Hold", "spawn": Vector2(60, -50),
 		"room": Rect2(1600, -400, 400, 400), "hint_position": Vector2(750, 100),
-		"hint": "activate your field with Space or right mouse",
-		"field_puzzle": {
-			"block": Rect2(1025, -75, 50, 50), "respawn_block": Vector2(1050, -525),
-			"button": Vector2(500, 0), "door": Rect2(1612.5, -175, 25, 190),
-		},
-		"terrain": [
-			Rect2(10, -10, 100, 20), Rect2(-250, 50, 3500, 1750),
-			Rect2(-200, 0, 950, 100), Rect2(1575, 0, 500, 100), Rect2(-250, -2800, 3500, 2200),
-			Rect2(725, 12, 50, 25), Rect2(725, 25, 75, 25), Rect2(750, 38, 75, 25),
-			Rect2(1525, 25, 75, 50), Rect2(1500, 38, 50, 25), Rect2(1550, 12, 50, 25),
-			Rect2(1600, -400, 50, 225),
-		],
+		"field_puzzle": FIELD_PUZZLE, "button": Vector2(500, 0),
+		"field_lesson": "hold",
+		"terrain": FIELD_ROOM_TERRAIN,
+	},
+	{
+		"title": "Throw", "spawn": Vector2(60, -50),
+		"room": Rect2(1600, -400, 400, 400), "hint_position": Vector2(750, 100),
+		"field_puzzle": FIELD_PUZZLE, "button": Vector2(1635, -400),
+		"field_lesson": "throw", "block_cleanup_y": -350.0, "open_exit_roof": true,
+		"terrain": FIELD_ROOM_TERRAIN + [Rect2(1790, -600, 250, 225), Rect2(1625, -400, 400, 50)],
 	},
 ]
 
 const COMMON_TERRAIN := [
 	Rect2(-2750, -2800, 2600, 4600), Rect2(2000, -2800, 2600, 4600),
-	Rect2(1600, -1200, 500, 850),
 ]
+const EXIT_ROOF := Rect2(1600, -1200, 500, 850)
 const EXIT := Vector2(1775, -20)
 const ZOOM_SCALE := 1400.0
 const FALL_HEIGHT := 3000.0

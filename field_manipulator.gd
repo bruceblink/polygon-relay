@@ -132,7 +132,7 @@ func _release(player: PLAYER, forced_drop: bool) -> void:
 
 
 func _throw_speed() -> float:
-	var speed := 80.0 * minf(charge / 5.0, 1.0) * minf(0.85, 0.8 / pow(target.mass, 0.25))
+	var speed := _charged_speed()
 	if not _clear_path(target.global_position):
 		return 0.0
 	var collision := target.get_child(0) as CollisionShape2D
@@ -143,6 +143,10 @@ func _throw_speed() -> float:
 	if not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty():
 		return speed * 0.7
 	return speed
+
+
+func _charged_speed() -> float:
+	return 80.0 * minf(charge / 5.0, 1.0) * minf(0.85, 0.8 / pow(target.mass, 0.25))
 
 
 func _restore_player_collision(player_position: Vector2) -> void:
@@ -174,6 +178,25 @@ func _draw() -> void:
 		for index in corners.size():
 			draw_colored_polygon(PackedVector2Array([_origin + _aim * 15.0,
 				corners[index], corners[(index + 1) % corners.size()]]), Color(0.43, 0.67, 0.78, 0.23))
+		if holding and charge > 0.0:
+			_draw_throw_preview(corners)
+
+
+func _draw_throw_preview(corners: PackedVector2Array) -> void:
+	var eye := _origin + _aim * 15.0
+	var radius := pow(charge, 3)
+	if radius >= 1.0:
+		for index in corners.size():
+			var first := (corners[index] - eye).limit_length(radius)
+			var next := (corners[(index + 1) % corners.size()] - eye).limit_length(radius)
+			if absf(first.cross(next)) > 0.1:
+				draw_colored_polygon(PackedVector2Array([eye, eye + first, eye + next]), Color(1.0, 0.20, 0.59, 0.30))
+	var trajectory := PackedVector2Array()
+	var launch := _aim * _charged_speed()
+	for sample in range(1, 11):
+		var ticks := sample * 3.0
+		trajectory.append(_origin + launch * ticks + Vector2(0.0, 0.34 * ticks * ticks))
+	draw_polyline(trajectory, Color(0.27, 0.27, 0.27, 0.15), 2.0, true)
 
 
 func _draw_field() -> void:

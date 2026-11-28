@@ -18,11 +18,17 @@ var block_on_button := false
 var _button: Vector2
 var _door_rect: Rect2
 var _replacement_center: Vector2
+var _cleanup_y := -INF
 var _pressed := false
 
 
-func setup(data: Dictionary, terrain: StaticBody2D) -> void:
-	_button = data.button
+func block_completes_instruction() -> bool:
+	return block_on_button and block.position.distance_squared_to(_button + Vector2(2, -11)) < 10000.0
+
+
+func setup(data: Dictionary, button_position: Vector2, cleanup_y: float, terrain: StaticBody2D) -> void:
+	_button = button_position
+	_cleanup_y = cleanup_y
 	_door_rect = data.door
 	_replacement_center = data.respawn_block
 	var button_base := CollisionPolygon2D.new()
@@ -41,7 +47,7 @@ func setup(data: Dictionary, terrain: StaticBody2D) -> void:
 
 
 func advance(player: PLAYER, pressed: bool) -> void:
-	if block.position.x > 1675.0 or block.position.y > 3000.0:
+	if (block.position.x > 1675.0 and block.position.y > _cleanup_y) or block.position.y > 3000.0:
 		field.discard_block(player)
 		remove_child(block)
 		block.queue_free()
@@ -93,7 +99,8 @@ func _update_button(player: PLAYER) -> void:
 	for corner in corners:
 		bounds = bounds.expand(corner)
 	block_on_button = bounds.intersects(strip, true)
-	var player_bounds := Rect2(player.position + Vector2(-25, -55), Vector2(50, 128))
+	var head_top := -17.43 if player.crouched else -55.06
+	var player_bounds := Rect2(player.position + Vector2(-25, head_top), Vector2(50, 72.57 - head_top))
 	var pressed := block_on_button or player_bounds.intersects(strip, true)
 	if block_on_button and not _pressed and not field.holding:
 		block.position.x = strip.position.x + BUTTON_WIDTH / 2.0

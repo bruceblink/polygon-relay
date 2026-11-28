@@ -21,7 +21,7 @@ func _run() -> void:
 	await _ticks(1)
 	_mouse_field(false)
 	await _ticks(3)
-	if not _expect(_game._hold_instruction == 1 and not puzzle.field.holding,
+	if not _expect(_game._field_instruction == 1 and not puzzle.field.holding,
 		"Right mouse activates the field without a target"):
 		return
 	_key(KEY_D, true)
@@ -51,7 +51,7 @@ func _run() -> void:
 	await _aim_at(drop_point, 24)
 	if not _expect(not puzzle.field.holding and not puzzle.block.freeze, "Brief field press releases the block"):
 		return
-	if not _expect(puzzle.block_on_button and _game._hold_instruction == 3, "Released block presses the red button"):
+	if not _expect(puzzle.block_on_button and _game._field_instruction == 3, "Released block presses the red button"):
 		return
 	await _ticks(65)
 	if not _expect(is_equal_approx(puzzle.door.position.y, -265.0), "Button lowers the door's Y by 185"):
@@ -63,7 +63,7 @@ func _run() -> void:
 			break
 		await physics_frame
 	_key(KEY_D, false)
-	if not _expect(_game._room_index == -1 and _game._completed, "The open door permits reaching the exit"):
+	if not _expect(_game._room_index == HOLD + 1, "The open door permits reaching Throw"):
 		return
 	_game._title.training_requested.emit(HOLD)
 	puzzle = _game._field_training
@@ -79,8 +79,56 @@ func _run() -> void:
 	await _ticks(10)
 	if not _expect(puzzle.block.position == paused_position, "Pause suspends rigid body gravity"):
 		return
-	print("Hold training passed: aim, pickup, release, button, door, exit, replacement and pause.")
+	_key(KEY_P, true)
+	_key(KEY_P, false)
+	await _ticks(2)
+	if not await _check_throw():
+		return
+	print("Hold and Throw passed: pickup, release, elevated button, door, exit, replacement and pause.")
 	quit()
+
+
+func _check_throw() -> bool:
+	_game._title.training_requested.emit(HOLD + 1)
+	var puzzle := _game._field_training
+	await _ticks(24)
+	_key(KEY_D, true)
+	await _until_x(900.0, 190)
+	_key(KEY_D, false)
+	await _ticks(20)
+	_key(KEY_SPACE, true)
+	await _aim_at(puzzle.block.position, 10)
+	_key(KEY_SPACE, false)
+	await _ticks(3)
+	if not _expect(puzzle.field.holding and _game._field_instruction == 1,
+		"Throw starts by picking up its block"):
+		return false
+
+	var aim := _game._player.look_origin() + Vector2.from_angle(-0.72) * 370.0
+	_key(KEY_SPACE, true)
+	await _aim_at(aim, 27)
+	if not _expect(puzzle.field.charge >= 5.0 and _game._field_instruction == 2,
+		"Throw advances when charge passes 2"):
+		return false
+	_key(KEY_SPACE, false)
+	await _aim_at(aim, 3)
+	if not _expect(not puzzle.field.holding and puzzle.block.linear_velocity.x > 2000.0,
+		"Release propels the block toward the elevated button"):
+		return false
+
+	await _ticks(125)
+	if not _expect(puzzle.block_on_button and _game._field_instruction == 3,
+		"The thrown block remains on the elevated button"):
+		return false
+	if not _expect(is_equal_approx(puzzle.door.position.y, -265.0), "The elevated button opens the door"):
+		return false
+	_key(KEY_D, true)
+	for _tick in 380:
+		if _game._room_index != HOLD + 1:
+			break
+		await physics_frame
+	_key(KEY_D, false)
+	return _expect(_game._room_index == -1 and _game._completed, "The exit completes Throw")
 
 
 func _aim_at(world: Vector2, count: int) -> void:
