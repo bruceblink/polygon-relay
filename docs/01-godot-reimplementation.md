@@ -65,7 +65,9 @@
 
 第十三关 `matterWave` 已接入七只 Springer、波动枪、封闭上层和清敌出口。波弧自动发射，按住左键或搬运方块时暂停发射。波弧穿过墙体时减速，两端遇到不同介质时改变传播方向。无界面测试覆盖 SuperBall 接续、波动频率和弹药规则、实体覆盖造成的减速与转向、隔墙命中、清敌和通关。Windows 窗口核验双列选关、无限弹药显示、弹簧锚点和自动波弧。Springer 的随机护盾、出口敌人的随机掉落以及两端逐步物理轨迹待比对。
 
-第十四关 `missile` 已接入 51 发初始弹药、十只 Springer、导弹窄道和远端压力按钮。导弹持续推进，只锁定无遮挡的敌人。蹲姿提供向前的发射速度，爆炸推动敌人、残骸和补给。无界面测试覆盖 MatterWave 接续、站立发射、墙体阻断锁定、蹲姿射过窄道、残骸压下按钮、空仓补给和出口通关。Windows 窗口核验双列选关、关卡提示及开火消耗一发弹药。原版护盾、冲量和连续弹道仍待逐步比对。下一关是 `stack`。
+第十四关 `missile` 已接入 51 发初始弹药、十只 Springer、导弹窄道和远端压力按钮。导弹持续推进，只锁定无遮挡的敌人。蹲姿提供向前的发射速度，爆炸推动敌人、残骸和补给。无界面测试覆盖 MatterWave 接续、站立发射、墙体阻断锁定、蹲姿射过窄道、残骸压下按钮、空仓补给和出口通关。Windows 窗口核验双列选关、关卡提示及开火消耗一发弹药。原版护盾、冲量和连续弹道仍待逐步比对。
+
+第十五关 `stack` 已按原版加入十五块随机尺寸的落下方块、受伤时的治疗补给、斜台和高处出口。无界面测试验证 Missile 接续、力场拾取和释放、空斜台无法直接跳上高处、预置叠放方块可以起跳过关，以及最后一关从出口淡出回到标题。Windows 窗口核验 960×540 下十五关的双列选关、Stack 开场提示和方块下落。仅用输入从开场搬运并叠放方块的完整实机通关、原版随机堆叠轨迹和淡出曲线仍待核验。
 
 ### 验证和冻结
 
@@ -99,6 +101,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/shotgun_training.g
 godot --headless --path . --fixed-fps 60 --script res://tests/super_ball_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/matter_wave_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/missile_training.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/stack_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/training_menu.gd
 godot --path . --windowed
 git diff --check

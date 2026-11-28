@@ -10,6 +10,8 @@ const HUD_FONT := preload("res://ui/monospace.tres")
 const WORLD_COLOR := Color("#e1e1e1")
 const TERRAIN_COLOR := Color("#444444")
 const EXIT_TICKS := 88
+const TRAINING_FADE_SECONDS := 3.0
+const TRAINING_RETURN_SECONDS := 6.0
 const WALK_HINT := "exit through the blue door"
 const HOLD_HINTS := [
 	"activate your field with Space or right mouse",
@@ -44,7 +46,7 @@ var _room_index := -1
 var _instruction_done := false
 var _field_instruction := 0
 var _is_paused := false
-var _completed := false
+var _training_finish_age := -1.0
 var _exit_ticks := 0
 var _edge_zoom := 1.0
 var _jump_queued := false
@@ -119,6 +121,8 @@ func _input(event: InputEvent) -> void:
 		_cursor = event.position
 	if event.is_echo():
 		return
+	if _training_finish_age >= 0.0:
+		return
 	if _gun_draft.visible:
 		if event.is_action_pressed(&"ui_cancel"):
 			_finish_gun_draft(&"")
@@ -149,11 +153,11 @@ func _input(event: InputEvent) -> void:
 		_load_room(0)
 
 
-func _show_title(completed: bool = false) -> void:
+func _show_title() -> void:
 	get_tree().paused = false
 	_close_terrain()
 	_room_index = -1
-	_completed = completed
+	_training_finish_age = -1.0
 	_title.show()
 	_player.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -193,7 +197,7 @@ func _load_room(index: int, advancing: bool = false) -> void:
 		base.polygon = PackedVector2Array(_room.base)
 		_terrain.add_child(base)
 	var spawn: Vector2 = _room.spawn
-	if _room.has("field_puzzle"):
+	if _room.has("field_lesson") and not _room.has("projectile_lane"):
 		_field_training = FIELD_TRAINING.new()
 		add_child(_field_training)
 		_field_training.setup(_room, _terrain, _player, int(advancing), incoming_health)
@@ -272,9 +276,9 @@ func _physics_process(_delta: float) -> void:
 		if _room.has("weapon_orb") and not _field_training.weapon_choices.is_empty():
 			_show_gun_draft()
 			return
-	if _update_exit():
+	if _training_finish_age < 0.0 and _update_exit():
 		if _room_index + 1 == TUTORIAL.ROOMS.size():
-			_show_title(true)
+			_training_finish_age = 0.0
 		else:
 			_load_room(_room_index + 1, true)
 		return
@@ -283,7 +287,13 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if _room_index < 0:
 		return
-	if _room.has("heal_orbs") or _has_active_weapons():
+	# 最后一关通关后淡出，等待原版的结束时间再销毁关卡和显示标题。
+	if _training_finish_age >= 0.0:
+		_training_finish_age += delta
+		if _training_finish_age >= TRAINING_RETURN_SECONDS:
+			_show_title()
+			return
+	if _room.has("heal_orbs") or _room.has("medical_supply") or _has_active_weapons():
 		var width := floorf(300.0 * _field_training.player_health ** 1.4)
 		if width != _health_bar_target:
 			_health_bar_from = _health_bar_width
@@ -342,6 +352,9 @@ func _advance_field_instruction(pressed: bool) -> void:
 			next = int(_field_training.enemies.is_empty())
 		"missile":
 			if _field_training.button_pressed:
+				next = 1
+		"stack":
+			if _player.position.x > 1635.0:
 				next = 1
 		_:
 			var field := _field_training.field
@@ -462,12 +475,14 @@ func _arch(origin: Vector2, bottom: float, top_control: float) -> PackedVector2A
 func _draw_hud() -> void:
 	var size := get_viewport_rect().size
 	if _room_index < 0:
-		if _completed:
-			_hud.draw_string(HUD_FONT, Vector2(20, size.y - 20.0), "Training complete",
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 19, TERRAIN_COLOR)
+		return
+	if _training_finish_age >= 0.0:
+		var fade := Color("#e2e9ec")
+		fade.a = ease(minf(1.0, _training_finish_age / TRAINING_FADE_SECONDS), -2.0)
+		_hud.draw_rect(Rect2(Vector2.ZERO, size), fade)
 		return
 	_draw_instruction(size)
-	if _room.has("heal_orbs") or _has_active_weapons():
+	if _room.has("heal_orbs") or _room.has("medical_supply") or _has_active_weapons():
 		_draw_health_bar()
 	if _has_active_weapons() and _field_training.weapons.gun != &"":
 		_draw_gun_hud()
@@ -543,7 +558,7 @@ func _field_hints() -> Array:
 			return NAIL_GUN_HINTS
 		"clear_with_gun":
 			return [_room.get("hint", "use your %s to clear the room of mobs" % _field_training.weapons.gun)]
-		"missile":
+		"missile", "stack":
 			return [_room.hint]
 		_:
 			return HOLD_HINTS

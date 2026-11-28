@@ -76,7 +76,8 @@ func _run() -> void:
 		if _game._room_index != LESSON:
 			break
 		await physics_frame
-	if not _expect(_game._room_index == -1 and _game._completed, "The player charges the open exit"):
+	if not _expect(_game._room_index == LESSON + 1 and _game._room.title == "Stack",
+		"The player charges the open exit and enters Stack"):
 		return
 	_game._title.training_requested.emit(LESSON)
 	lesson = _game._field_training

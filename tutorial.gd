@@ -198,6 +198,18 @@ const ROOMS := [
 			Rect2(1600, -400, 50, 225), Rect2(1600, -600, 425, 250), Rect2(1975, -600, 50, 625),
 			Rect2(2025, -2800, 1075, 2450)] + AMMO_TUNNEL_ROOF,
 	},
+	{
+		"title": "Stack", "spawn": Vector2(60, -50), "exit": Vector2(1775, -670),
+		"room": Rect2(1600, -1050, 400, 400), "hint_position": Vector2(750, 100),
+		"field_lesson": "stack", "hint": "use your field to stack the blocks", "open_exit_roof": true,
+		"falling_blocks": 15, "block_cleanup_y": INF, "ammo_tunnel": Rect2(250, -2800, 200, 1800),
+		"medical_supply": [Vector3(298, -3500, 23), Vector3(305, -3000, 35)],
+		"terrain": [Rect2(10, -10, 100, 20), Rect2(-250, 0, 3500, 1800), Rect2(1600, -650, 450, 775),
+			Rect2(-150, -2800, 400, 1800), Rect2(450, -2800, 1675, 1800)],
+		# Matter.js 按面积质心对齐后的世界坐标。
+		"base": [Vector2(1002.083333, -65.104167), Vector2(1702.083333, -65.104167),
+			Vector2(1702.083333, 59.895833), Vector2(802.083333, 59.895833)],
+	},
 ]
 
 const LEFT_WALL := Rect2(-2750, -2800, 2600, 4600)

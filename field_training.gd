@@ -61,34 +61,35 @@ func block_completes_instruction() -> bool:
 
 func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_cleared: int,
 	incoming_health: float = 0.25) -> void:
-	var data: Dictionary = room.field_puzzle
+	var data: Dictionary = room.get("field_puzzle", {})
 	_player = player
 	_levels_cleared = levels_cleared
 	_uses_button = room.has("button")
 	_uses_heal = room.has("heal_orbs")
 	_has_replacement_block = data.has("block")
 	_cleanup_y = room.get("block_cleanup_y", -INF)
-	_door_rect = data.door
 	if _uses_button:
 		_button = room.button
 		var button_base := CollisionPolygon2D.new()
 		button_base.polygon = _button_base()
 		terrain.add_child(button_base)
-	door = AnimatableBody2D.new()
-	door.collision_layer = FIELD.BLOCK_LAYER
-	door.collision_mask = 0
-	door.sync_to_physics = false
-	door.position = _door_rect.get_center()
-	_add_rectangle(door, _door_rect.size)
-	add_child(door)
+	if data.has("door"):
+		_door_rect = data.door
+		door = AnimatableBody2D.new()
+		door.collision_layer = FIELD.BLOCK_LAYER
+		door.collision_mask = 0
+		door.sync_to_physics = false
+		door.position = _door_rect.get_center()
+		_add_rectangle(door, _door_rect.size)
+		add_child(door)
 	if _has_replacement_block:
 		_replacement_center = data.respawn_block
 		var spawn: Rect2 = data.block
-		var half := spawn.size * 0.5
-		_block_shape = PackedVector2Array([
-			-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y),
-		])
+		_block_shape = _block_rectangle(spawn.size)
 		block = _spawn_block(spawn.get_center(), _block_shape)
+	for index: int in room.get("falling_blocks", 0):
+		var size := Vector2(randf_range(30.0, 110.0), randf_range(30.0, 110.0))
+		_spawn_block(Vector2(280.0, -2000.0 - 500.0 * index) + size * 0.5, _block_rectangle(size))
 	if _uses_heal:
 		player_health = 0.25 * TRAINING_HEAL_SCALE
 		for entry: Vector3 in room.heal_orbs:
@@ -130,12 +131,14 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		if room.has("starting_gun"):
 			weapons.equip(room.starting_gun)
 			weapons.ammo = room.get("starting_ammo", weapons.ammo)
-			if player_health < 1.0:
-				for entry: Vector3 in room.get("medical_supply", []):
-					_spawn_heal(Vector2(entry.x, entry.y), entry.z)
 		else:
 			_ammo_requires_empty_room = true
 			_spawn_weapon_orb(room.weapon_orb)
+	if room.has("medical_supply"):
+		player_health = incoming_health
+		if player_health < 1.0:
+			for entry: Vector3 in room.medical_supply:
+				_spawn_heal(Vector2(entry.x, entry.y), entry.z)
 	add_child(field)
 
 
@@ -154,9 +157,10 @@ func advance(player: PLAYER, pressed: bool, shoot: bool = false) -> void:
 		_update_button(player)
 	else:
 		_pressed = player_health == 1.0 if _uses_heal else enemies.is_empty()
-	_update_door()
+	if door != null:
+		_update_door()
 	field.advance(player.look_origin(), player.aim_angle, pressed, _blocks, enemies, player)
-	if _uses_heal or weapons != null:
+	if not heal_orbs.is_empty() or _heal_display > 0:
 		_update_heal(player)
 	if weapons != null:
 		_update_ammo_orbs(player)
@@ -330,6 +334,11 @@ func _spawn_block(center: Vector2, points: PackedVector2Array) -> BLOCK:
 	return created
 
 
+func _block_rectangle(size: Vector2) -> PackedVector2Array:
+	var half := size * 0.5
+	return PackedVector2Array([-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)])
+
+
 func _show_impact(at: Vector2, damage: float) -> void:
 	_impacts.append(Vector4(at.x, at.y, log(damage + 1.1) * 40.0 + 3.0, 8.0))
 
@@ -466,7 +475,8 @@ func _draw() -> void:
 		draw_rect(Rect2(_button + Vector2(2, -14 if _pressed else -21),
 			Vector2(BUTTON_WIDTH, 25 if _pressed else 20)), Color("#ff6666"))
 		draw_colored_polygon(_button_base(), Color("#444444"))
-	draw_rect(Rect2(door.position - _door_rect.size / 2.0, _door_rect.size), Color("#666666"))
+	if door != null:
+		draw_rect(Rect2(door.position - _door_rect.size / 2.0, _door_rect.size), Color("#666666"))
 	for impact in _impacts:
 		draw_circle(Vector2(impact.x, impact.y), impact.z, Color(0.0, 0.0, 0.0, 0.7), true, -1.0, true)
 	if _heal_flash > 4:
