@@ -68,11 +68,15 @@ func _next_random() -> float:
 	return float(_seed) / 233280.0
 
 
+func random_choice_index(count: int) -> int:
+	return floori(_next_random() * count)
+
+
 func _shuffled(pool: Array[StringName]) -> Array[StringName]:
 	var shuffled: Array[StringName] = pool.duplicate()
 	# 保留最后一个位置的抽样。短池重复洗牌时会使用接下来的随机数。
 	for index in range(shuffled.size() - 1, -1, -1):
-		var other := floori(_next_random() * (index + 1))
+		var other := random_choice_index(index + 1)
 		var previous := shuffled[index]
 		shuffled[index] = shuffled[other]
 		shuffled[other] = previous

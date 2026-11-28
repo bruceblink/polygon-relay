@@ -3,13 +3,20 @@ extends RigidBody2D
 const COLOR := Color("#00eebb")
 const WORLD_GRAVITY := 2400.0
 const ORB_LAYER := 64
+enum Kind { HEAL, AMMO, WEAPON, RESEARCH }
+const TINTS := {
+	Kind.HEAL: COLOR, Kind.AMMO: Color("#446677"),
+	Kind.WEAPON: Color("#2266aa"), Kind.RESEARCH: Color("#ff77bb"),
+}
 
+var kind: Kind
 var radius := 0.0
 var age := 0
-var tint := COLOR
+var _relocation := Vector2.INF
 
 
-func setup(at: Vector2, size: float, launch := Vector2.ZERO) -> void:
+func setup(type: Kind, at: Vector2, size: float, launch := Vector2.ZERO) -> void:
+	kind = type
 	position = at
 	radius = size
 	mass = 3.0 * radius ** 2 * 0.001
@@ -40,6 +47,18 @@ func pull(offset: Vector2, distance: float) -> void:
 	apply_central_force((offset * (40000.0 / distance) - Vector2(0.0, WORLD_GRAVITY)) * mass)
 
 
+# 将卡在管道里的球移出。物理引擎在下一步更新位置并保留速度。
+func relocate(at: Vector2) -> void:
+	_relocation = at
+	sleeping = false
+
+
+func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
+	if _relocation != Vector2.INF:
+		state.transform.origin = _relocation
+		_relocation = Vector2.INF
+
+
 func _draw() -> void:
 	var alpha := 0.4 * sin(age * 0.15) + 0.6
-	draw_circle(Vector2.ZERO, minf(float(age), radius), Color(tint, alpha), true, -1.0, true)
+	draw_circle(Vector2.ZERO, minf(float(age), radius), Color(TINTS[kind], alpha), true, -1.0, true)

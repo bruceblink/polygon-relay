@@ -10,13 +10,16 @@ const SPRINGER := preload("res://springer_enemy.gd")
 const PLAYER := preload("res://player.gd")
 const HEAL_ORB := preload("res://heal_orb.gd")
 const WEAPONS := preload("res://training_weapons.gd")
+const RUN_ROUTE := preload("res://run_route.gd")
 
 const BUTTON_WIDTH := 126.0
 const DOOR_TRAVEL := 185.0
 const DOOR_STEP := 3.0
 const BUTTON_TOP := -8.588235
 const TRAINING_HEAL_SCALE := 1.0 / 1.043
-const HEAL_RADIUS_SCALE := TRAINING_HEAL_SCALE ** 0.25
+const OPENING_SUPPLY_TICK := 11
+const TUBE_CHECK_INTERVAL := 30
+const TUBE_RELEASE_TICK := 300
 
 var field := FIELD.new()
 var block: BLOCK
@@ -28,6 +31,8 @@ var heal_orbs: Array[HEAL_ORB] = []
 var weapons: WEAPONS
 var weapon_orb: HEAL_ORB
 var ammo_orbs: Array[HEAL_ORB] = []
+var research_orbs: Array[HEAL_ORB] = []
+var research_count := 0
 var weapon_choices: Array[StringName] = []
 var button_pressed: bool:
 	get:
@@ -43,7 +48,11 @@ var _uses_button := false
 var _uses_heal := false
 var _has_replacement_block := false
 var _ammo_requires_empty_room := false
+var _route: RUN_ROUTE
+var _has_opening_supply := false
+var _opening_ticks := 0
 var _ammo_positions: Array[Vector2] = []
+var _power_ups: Array[HEAL_ORB] = []
 var _recent_weapon_choices: Array[StringName] = []
 var _player: PLAYER
 var _hurt_cooldown := 0
@@ -60,9 +69,11 @@ func block_completes_instruction() -> bool:
 
 
 func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_cleared: int,
-	incoming_health: float = 0.25) -> void:
+	incoming_health: float = 0.25, route: RUN_ROUTE = null) -> void:
 	var data: Dictionary = room.get("field_puzzle", {})
 	_player = player
+	_route = route
+	_has_opening_supply = room.get("opening_supply", false)
 	_levels_cleared = levels_cleared
 	_uses_button = room.has("button")
 	_uses_heal = room.has("heal_orbs")
@@ -95,7 +106,7 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 	if _uses_heal:
 		player_health = 0.25 * TRAINING_HEAL_SCALE
 		for entry: Vector3 in room.heal_orbs:
-			_spawn_heal(Vector2(entry.x, entry.y), entry.z)
+			_spawn_orb(HEAL_ORB.Kind.HEAL, Vector2(entry.x, entry.y), entry.z)
 	for entry: Vector3 in room.get("enemies", []):
 		var enemy := STARTER.new()
 		enemy.setup(Vector2(entry.x, entry.y), entry.z, levels_cleared)
@@ -122,31 +133,30 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		enemy.setup(Vector2(entry.x, entry.y), size, levels_cleared)
 		add_child(enemy)
 		enemies.append(enemy)
-	if room.has("weapon_orb") or room.has("starting_gun"):
+	if _route != null or room.has("weapon_orb") or room.has("starting_gun"):
 		player_health = incoming_health
 		weapons = WEAPONS.new()
 		weapons.enemy_impact.connect(_show_impact)
 		weapons.missile_blast.connect(_on_missile_blast)
 		add_child(weapons)
 		weapons.wave_terrain = _terrain_polygons(terrain)
-		_ammo_positions.assign(room.get("ammo_positions", [Vector2(1300.0, -2000.0)]))
+		if _route == null:
+			_ammo_positions.assign(room.get("ammo_positions", [Vector2(1300.0, -2000.0)]))
 		if room.has("starting_gun"):
 			weapons.equip(room.starting_gun)
 			weapons.ammo = room.get("starting_ammo", weapons.ammo)
-		else:
+		elif room.has("weapon_orb"):
 			_ammo_requires_empty_room = true
-			_spawn_weapon_orb(room.weapon_orb)
+			_spawn_orb(HEAL_ORB.Kind.WEAPON, room.weapon_orb, 35.0)
 	if room.has("medical_supply"):
 		player_health = incoming_health
 		if player_health < 1.0:
 			for entry: Vector3 in room.medical_supply:
-				_spawn_heal(Vector2(entry.x, entry.y), entry.z)
-	elif room.has("dynamic_blocks"):
-		player_health = incoming_health
+				_spawn_orb(HEAL_ORB.Kind.HEAL, Vector2(entry.x, entry.y), entry.z)
 	add_child(field)
 
 
-func advance(player: PLAYER, pressed: bool, shoot: bool = false) -> void:
+func advance(player: PLAYER, pressed: bool, shoot: bool, simulation_tick: int) -> void:
 	_hurt_cooldown = maxi(0, _hurt_cooldown - 1)
 	for index in range(enemies.size() - 1, -1, -1):
 		var enemy := enemies[index]
@@ -164,11 +174,12 @@ func advance(player: PLAYER, pressed: bool, shoot: bool = false) -> void:
 	if door != null:
 		_update_door()
 	field.advance(player.look_origin(), player.aim_angle, pressed, _blocks, enemies, player)
-	if not heal_orbs.is_empty() or _heal_display > 0:
-		_update_heal(player)
+	if _has_opening_supply:
+		_advance_opening_supply(simulation_tick)
+	_update_power_ups(player)
 	if weapons != null:
-		_update_ammo_orbs(player)
-		_update_weapon_orb(player)
+		if _route == null:
+			_restock_training_room()
 		if weapon_choices.is_empty() and weapons.advance(player, shoot, pressed):
 			field.drop_on_fire(player)
 		weapons.advance_waves(player, shoot or field.holding, enemies, _blocks)
@@ -181,11 +192,45 @@ func advance(player: PLAYER, pressed: bool, shoot: bool = false) -> void:
 	queue_redraw()
 
 
-func _spawn_heal(at: Vector2, radius: float, launch := Vector2.ZERO) -> void:
+func _spawn_orb(kind: HEAL_ORB.Kind, at: Vector2, radius: float, launch := Vector2.ZERO) -> void:
 	var orb := HEAL_ORB.new()
-	orb.setup(at, radius, launch)
-	heal_orbs.append(orb)
+	orb.setup(kind, at, radius, launch)
+	_power_ups.append(orb)
+	match kind:
+		HEAL_ORB.Kind.HEAL:
+			heal_orbs.append(orb)
+		HEAL_ORB.Kind.AMMO:
+			ammo_orbs.append(orb)
+		HEAL_ORB.Kind.WEAPON:
+			weapon_orb = orb
+		HEAL_ORB.Kind.RESEARCH:
+			research_orbs.append(orb)
 	add_child(orb)
+
+
+# 默认正式开局用难度模式 2。原版先轻推竖井中的补给，再将滞留的补给移到井口下方。
+func _advance_opening_supply(simulation_tick: int) -> void:
+	_opening_ticks += 1
+	if _opening_ticks == OPENING_SUPPLY_TICK:
+		_spawn_orb(HEAL_ORB.Kind.WEAPON, Vector2(randf_range(2085.0, 2105.0), -2200.0), 35.0)
+		for height in [-2300.0, -2100.0, -2400.0]:
+			_spawn_orb(HEAL_ORB.Kind.HEAL, Vector2(2095.0, height), sqrt(0.35) * 40.0)
+		_spawn_orb(HEAL_ORB.Kind.AMMO, Vector2(2095.0, -2550.0), 17.0)
+		for height in [-2120.0, -2060.0]:
+			_spawn_orb(HEAL_ORB.Kind.RESEARCH, Vector2(2095.0, height), 20.0)
+		for orb in _power_ups:
+			orb.lock_rotation = false
+			orb.angular_damp_mode = RigidBody2D.DAMP_MODE_REPLACE
+			orb.angular_damp = 1.8
+			orb.angular_velocity = randf_range(-2.5, 2.5) * PLAYER.TICK_RATE
+	elif simulation_tick % TUBE_CHECK_INTERVAL == 0:
+		for orb in _power_ups:
+			if orb.position.y >= -1000.0:
+				continue
+			if _opening_ticks > TUBE_RELEASE_TICK:
+				orb.relocate(Vector2(randf_range(2075.0, 2125.0), randf_range(-900.0, -800.0)))
+			else:
+				orb.apply_central_force(Vector2(randf_range(-0.005, 0.005) * 1000.0 ** 2 * orb.mass, 0.0))
 
 
 # 关卡的静态碰撞多边形也是波动枪计算介质覆盖的依据。
@@ -201,55 +246,35 @@ func _terrain_polygons(terrain: StaticBody2D) -> Array[PackedVector2Array]:
 	return polygons
 
 
-func _spawn_weapon_orb(at: Vector2) -> void:
-	weapon_orb = HEAL_ORB.new()
-	weapon_orb.setup(at, 35.0)
-	weapon_orb.tint = Color("#2266aa")
-	add_child(weapon_orb)
-
-
-func _update_ammo_orbs(player: PLAYER) -> void:
+# Fire 取消后补发武器球。独立的枪械教程在弹药耗尽时补发弹药球。
+func _restock_training_room() -> void:
 	if ammo_orbs.is_empty() and weapons.gun != &"" and weapons.ammo == 0 \
-		and (not _ammo_requires_empty_room or (heal_orbs.is_empty() and weapon_orb == null)):
+		and (not _ammo_requires_empty_room or _power_ups.is_empty()):
 		for at in _ammo_positions:
-			var orb := HEAL_ORB.new()
-			orb.setup(at, 17.0)
-			orb.tint = Color("#446677")
-			add_child(orb)
-			ammo_orbs.append(orb)
-		return
-	for orb in ammo_orbs:
-		orb.age += 1
-		orb.queue_redraw()
-	for orb in ammo_orbs:
-		if _pull_orb(orb, player):
-			ammo_orbs.erase(orb)
-			_consume_orb(orb, player)
-			weapons.add_ammo()
-			break
+			_spawn_orb(HEAL_ORB.Kind.AMMO, at, 17.0)
+	elif _ammo_requires_empty_room and weapon_orb == null and weapon_choices.is_empty() and weapons.gun == &"":
+		_spawn_orb(HEAL_ORB.Kind.WEAPON, Vector2(1300.0, -2000.0), 35.0)
 
 
-# 取消选择后，新的武器球从顶部通道落下。收取武器球时准备两个可选武器。
-func _update_weapon_orb(player: PLAYER) -> void:
-	if weapon_orb == null:
-		if weapon_choices.is_empty() and weapons.gun == &"":
-			_spawn_weapon_orb(Vector2(1300.0, -2000.0))
-		return
-	var orb := weapon_orb
-	orb.age += 1
-	orb.queue_redraw()
-	if not _pull_orb(orb, player):
-		return
-	weapon_orb = null
-	_consume_orb(orb, player)
+func _prepare_weapon_choices() -> void:
 	var choices: Array[StringName] = []
 	choices.assign(WEAPONS.GUNS.keys())
-	for recent in _recent_weapon_choices:
-		if choices.size() > 2:
+	for recent: StringName in WEAPONS.GUNS:
+		if choices.size() > 2 and recent in _recent_weapon_choices:
 			choices.erase(recent)
-	choices.shuffle()
-	weapon_choices = choices.slice(0, 2)
+	if _route == null:
+		choices.shuffle()
+		weapon_choices = choices.slice(0, 2)
+	else:
+		weapon_choices.clear()
+		for _index in 2:
+			weapon_choices.append(choices.pop_at(_route.random_choice_index(choices.size())))
 	_recent_weapon_choices = weapon_choices.duplicate()
+
+
+func reroll_weapon_choices() -> void:
+	research_count -= 1
+	_prepare_weapon_choices()
 
 
 func finish_weapon_choice(gun: StringName) -> void:
@@ -260,28 +285,19 @@ func finish_weapon_choice(gun: StringName) -> void:
 	field.drop_on_fire(_player)
 
 
-# 教学难度固定为 1。每步至多收取一颗，溢出超过 20% 时生成一颗剩余治疗球。
-func _update_heal(player: PLAYER) -> void:
+# 原版按生成顺序吸取补给。每一步最多收取一颗，即使多种补给都在范围内。
+func _update_power_ups(player: PLAYER) -> void:
 	_heal_flash = maxi(0, _heal_flash - 2)
 	_heal_display = maxi(0, _heal_display - 1)
-	for orb in heal_orbs:
+	for orb in _power_ups:
 		orb.age += 1
 		orb.queue_redraw()
-	for orb in heal_orbs:
-		if not _pull_orb(orb, player) or 1.0 - player_health <= 0.01:
+	for orb in _power_ups:
+		if not _pull_orb(orb, player):
 			continue
-		var previous := player_health
-		var total := previous + (orb.radius / (40.0 * HEAL_RADIUS_SCALE)) ** 2 * TRAINING_HEAL_SCALE
-		player_health = minf(1.0, total)
-		_heal_amount = ceili(100.0 * (player_health - previous))
-		_heal_flash = 25
-		_heal_display = 60
-		var at := orb.position
-		heal_orbs.erase(orb)
-		_consume_orb(orb, player)
-		if total > 1.2:
-			var launch := Vector2(randf_range(-7.5, 7.5), randf_range(-12.0, -3.0)) * PLAYER.TICK_RATE
-			_spawn_heal(at, minf(1.0, total - 1.0) * 40.0 * HEAL_RADIUS_SCALE, launch)
+		if orb.kind == HEAL_ORB.Kind.HEAL and 1.0 - player_health <= 0.01:
+			continue
+		_collect_orb(orb, player)
 		break
 
 
@@ -294,10 +310,40 @@ func _pull_orb(orb: HEAL_ORB, player: PLAYER) -> bool:
 	return distance_squared < 5000.0
 
 
-func _consume_orb(orb: HEAL_ORB, player: PLAYER) -> void:
+func _collect_orb(orb: HEAL_ORB, player: PLAYER) -> void:
 	player.motion += orb.linear_velocity / PLAYER.TICK_RATE * (4.0 * orb.mass / 5.0)
+	_power_ups.erase(orb)
+	match orb.kind:
+		HEAL_ORB.Kind.HEAL:
+			heal_orbs.erase(orb)
+			_apply_heal(orb)
+		HEAL_ORB.Kind.AMMO:
+			ammo_orbs.erase(orb)
+			if weapons.gun != &"":
+				weapons.add_ammo()
+		HEAL_ORB.Kind.WEAPON:
+			weapon_orb = null
+			_prepare_weapon_choices()
+		HEAL_ORB.Kind.RESEARCH:
+			research_orbs.erase(orb)
+			research_count += 1
 	remove_child(orb)
 	orb.queue_free()
+
+
+# 治疗量按球半径换算。超过生命上限 0.2 时，原版生成一颗剩余治疗球。
+func _apply_heal(orb: HEAL_ORB) -> void:
+	var previous := player_health
+	var scale := TRAINING_HEAL_SCALE if _route == null else 1.0
+	var radius_scale := scale ** 0.25
+	var total := previous + (orb.radius / (40.0 * radius_scale)) ** 2 * scale
+	player_health = minf(1.0, total)
+	_heal_amount = ceili(100.0 * (player_health - previous))
+	_heal_flash = 25
+	_heal_display = 60
+	if total > 1.2:
+		var launch := Vector2(randf_range(-7.5, 7.5), randf_range(-12.0, -3.0)) * PLAYER.TICK_RATE
+		_spawn_orb(HEAL_ORB.Kind.HEAL, orb.position, minf(1.0, total - 1.0) * 40.0 * radius_scale, launch)
 
 
 func _update_player_contact(player: PLAYER) -> void:
@@ -353,12 +399,8 @@ func _on_missile_blast(at: Vector2, radius: float, damaging: bool) -> void:
 	var reach := 100.0 + radius * 2.0
 	for block_body in _blocks:
 		_push_from_blast(block_body, at, radius, reach, strength, 0.022, 0.011)
-	for orb in ammo_orbs:
+	for orb in _power_ups:
 		_push_from_blast(orb, at, radius, reach, strength, 0.013, 0.007)
-	for orb in heal_orbs:
-		_push_from_blast(orb, at, radius, reach, strength, 0.013, 0.007)
-	if is_instance_valid(weapon_orb):
-		_push_from_blast(weapon_orb, at, radius, reach, strength, 0.013, 0.007)
 	var distance := at.distance_to(_player.position)
 	if _hurt_cooldown == 0 and distance < reach:
 		_player.motion += at.direction_to(_player.position) * strength / PLAYER.TICK_RATE * (0.013 if distance < radius else 0.005)

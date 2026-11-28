@@ -5,7 +5,7 @@ const ROOM := {
 	"spawn": Vector2(460, -100), "exit": Vector2(2800, -325), "exit_bottom": 25.0,
 	"room": Rect2(2600, -600, 400, 300), "zoom": 1600.0,
 	"dynamic_blocks": [Rect2(2425, -120, 70, 50), Rect2(2400, -100, 100, 60), Rect2(2500, -150, 100, 130)],
-	"block_cleanup_y": INF,
+	"block_cleanup_y": INF, "opening_supply": true,
 	"terrain": [
 		Rect2(-2750, -2800, 2600, 2515), Rect2(-3275, -185, 3125, 1985), Rect2(-3275, -2800, 400, 3250),
 		Rect2(-2775, -575, 50, 25), Rect2(-2775, -950, 50, 25), Rect2(-2775, -1325, 50, 25),

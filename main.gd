@@ -52,6 +52,7 @@ var _field_instruction := 0
 var _is_paused := false
 var _training_finish_age := -1.0
 var _exit_ticks := 0
+var _simulation_tick := 600
 var _edge_zoom := 1.0
 var _zoom_scale := TUTORIAL.ZOOM_SCALE
 var _zoom_transition_ticks := 0
@@ -131,7 +132,7 @@ func _input(event: InputEvent) -> void:
 	if _training_finish_age >= 0.0:
 		return
 	if _gun_draft.visible:
-		if event.is_action_pressed(&"ui_cancel"):
+		if _initial_room == null and event.is_action_pressed(&"ui_cancel"):
 			_finish_gun_draft(&"")
 			get_viewport().set_input_as_handled()
 		return
@@ -172,8 +173,9 @@ func _show_title() -> void:
 	_resize()
 
 
-func _start_campaign() -> void:
-	var seed_text := str(floori(Time.get_unix_time_from_system() * 1000.0) % 100000)
+func _start_campaign(seed_text: String = "") -> void:
+	if seed_text.is_empty():
+		seed_text = str(floori(Time.get_unix_time_from_system() * 1000.0) % 100000)
 	_run_route = RUN_ROUTE.new(seed_text, randf())
 	_set_up_room(0, INITIAL_ROOM.ROOM, false, true)
 
@@ -223,7 +225,7 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 	if initial or (_room.has("field_lesson") and not _room.has("projectile_lane")):
 		_field_training = FIELD_TRAINING.new()
 		add_child(_field_training)
-		_field_training.setup(_room, _terrain, _player, int(advancing), incoming_health)
+		_field_training.setup(_room, _terrain, _player, int(advancing), incoming_health, _run_route)
 	elif _room.has("projectile_lane"):
 		_deflect_training = DEFLECT_TRAINING.new()
 		add_child(_deflect_training)
@@ -283,6 +285,7 @@ func _add_terrain_rectangle(rect: Rect2) -> void:
 func _physics_process(_delta: float) -> void:
 	if _room_index < 0 or _is_paused or _gun_draft.visible:
 		return
+	_simulation_tick += 1
 	var right := Input.is_action_pressed(&"walk_right")
 	_player.advance(Input.is_action_pressed(&"walk_left"), right,
 		Input.is_action_pressed(&"crouch"), Input.is_action_pressed(&"jump"),
@@ -300,14 +303,14 @@ func _physics_process(_delta: float) -> void:
 		if is_instance_valid(_field_training):
 			var fire_pressed := Input.is_action_pressed(&"fire_gun") or _fire_queued
 			_fire_queued = false
-			_field_training.advance(_player, field_pressed, fire_pressed)
+			_field_training.advance(_player, field_pressed, fire_pressed, _simulation_tick)
 		else:
 			_deflect_training.advance(_player, field_pressed)
 		if _initial_room != null:
 			_initial_room.advance()
 		else:
 			_advance_field_instruction(field_pressed)
-		if _room.has("weapon_orb") and not _field_training.weapon_choices.is_empty():
+		if _has_active_weapons() and not _field_training.weapon_choices.is_empty():
 			_show_gun_draft()
 			return
 	if _training_finish_age < 0.0 and _update_exit():
@@ -638,11 +641,16 @@ func _show_gun_draft() -> void:
 		_gun_cards.remove_child(child)
 		child.queue_free()
 	var cancel := Button.new()
-	cancel.text = "cancel"
+	var is_opening := _initial_room != null
+	cancel.text = "research (%d)" % _field_training.research_count if is_opening else "cancel"
 	cancel.custom_minimum_size = Vector2(115.0, 36.0)
 	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_style_gun_card(cancel, 18)
-	cancel.pressed.connect(_finish_gun_draft.bind(&""))
+	if is_opening:
+		cancel.visible = _field_training.research_count > 0
+		cancel.pressed.connect(_reroll_gun_draft)
+	else:
+		cancel.pressed.connect(_finish_gun_draft.bind(&""))
 	_gun_cards.add_child(cancel)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -657,14 +665,14 @@ func _show_gun_draft() -> void:
 		row.add_child(card)
 	_gun_draft.show()
 	get_tree().paused = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 	# 原版等待 200 毫秒再接受鼠标选择，防止刚进入界面时误点。
-	var current := _field_training
 	_gun_draft.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	await get_tree().create_timer(0.2, true).timeout
-	if _field_training == current and _gun_draft.visible:
+	if is_instance_valid(row) and row.is_inside_tree() and _gun_draft.visible:
 		_gun_draft.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_ENABLED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _style_gun_card(button: Button, font_size: int) -> void:
@@ -693,3 +701,8 @@ func _finish_gun_draft(gun: StringName) -> void:
 	_gun_draft.hide()
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+
+
+func _reroll_gun_draft() -> void:
+	_field_training.reroll_weapon_choices()
+	_show_gun_draft()
