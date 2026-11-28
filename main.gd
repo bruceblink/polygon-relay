@@ -537,7 +537,7 @@ func _field_hints() -> Array:
 		"nail_gun":
 			return NAIL_GUN_HINTS
 		"clear_with_gun":
-			return ["use your %s to clear the room of mobs" % _field_training.weapons.gun]
+			return [_room.get("hint", "use your %s to clear the room of mobs" % _field_training.weapons.gun)]
 		_:
 			return HOLD_HINTS
 

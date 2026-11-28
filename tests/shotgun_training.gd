@@ -116,7 +116,8 @@ func _run() -> void:
 			break
 		await physics_frame
 	Input.action_release(&"walk_right")
-	if not _expect(_game._room_index == -1 and _game._completed, "The player walks through the opened exit"):
+	if not _expect(_game._room_index == 11 and _game._field_training.weapons.gun == &"super balls",
+		"The player walks through the opened exit and starts SuperBall"):
 		return
 	print("ShotGun passed: loadout, Hopper descent and leap, 16-pellet blasts, recoil, cooldown, resupply and clear-room exit.")
 	quit()

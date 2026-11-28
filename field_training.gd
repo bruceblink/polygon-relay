@@ -5,6 +5,7 @@ const BLOCK := preload("res://field_block.gd")
 const STARTER := preload("res://starter_enemy.gd")
 const SPINNER := preload("res://spinner_enemy.gd")
 const HOPPER := preload("res://hopper_enemy.gd")
+const SPAWNER := preload("res://spawner_enemy.gd")
 const PLAYER := preload("res://player.gd")
 const HEAL_ORB := preload("res://heal_orb.gd")
 const WEAPONS := preload("res://training_weapons.gd")
@@ -49,6 +50,7 @@ var _impacts: Array[Vector4] = []
 var _heal_flash := 0
 var _heal_display := 0
 var _heal_amount := 0
+var _levels_cleared := 0
 
 
 func block_completes_instruction() -> bool:
@@ -59,6 +61,7 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 	incoming_health: float = 0.25) -> void:
 	var data: Dictionary = room.field_puzzle
 	_player = player
+	_levels_cleared = levels_cleared
 	_uses_button = room.has("button")
 	_uses_heal = room.has("heal_orbs")
 	_has_replacement_block = data.has("block")
@@ -101,6 +104,11 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 	for entry: Vector3 in room.get("hoppers", []):
 		var enemy := HOPPER.new()
 		enemy.setup(Vector2(entry.x, entry.y), entry.z, levels_cleared)
+		add_child(enemy)
+		enemies.append(enemy)
+	for at: Vector2 in room.get("spawners", []):
+		var enemy := SPAWNER.new()
+		enemy.setup(at, 55.0 + ceilf(randf() * 50.0), levels_cleared)
 		add_child(enemy)
 		enemies.append(enemy)
 	if room.has("weapon_orb") or room.has("starting_gun"):
@@ -269,7 +277,7 @@ func _update_player_contact(player: PLAYER) -> void:
 		enemy.notice(player.position)
 		player.motion += away
 		enemy.linear_velocity -= away * PLAYER.TICK_RATE
-		player_health -= clampf(0.025 * sqrt(enemy.mass), 0.05, 0.3) * enemy.contact_damage_scale
+		player_health -= enemy.hit_player()
 		_hurt_cooldown = 31
 		break
 
@@ -302,17 +310,34 @@ func _show_impact(at: Vector2, damage: float) -> void:
 
 func _replace_enemy(enemy: STARTER) -> void:
 	# 原版敌人死亡后保留可搬运的残骸。分裂时各块按面积质心创建。
-	if enemy.vertices.size() > 5 and randf() < 0.25:
-		var cut := randi_range(3, enemy.vertices.size() - 3)
-		var first := enemy.vertices.slice(0, cut + 1)
-		var second := enemy.vertices.slice(cut)
-		second.append(enemy.vertices[0])
-		_spawn_remnant(enemy, first)
-		_spawn_remnant(enemy, second)
-	else:
-		_spawn_remnant(enemy, enemy.vertices)
+	if enemy.leaves_remnant:
+		if enemy.vertices.size() > 5 and randf() < 0.25:
+			var cut := randi_range(3, enemy.vertices.size() - 3)
+			var first := enemy.vertices.slice(0, cut + 1)
+			var second := enemy.vertices.slice(cut)
+			second.append(enemy.vertices[0])
+			_spawn_remnant(enemy, first)
+			_spawn_remnant(enemy, second)
+		else:
+			_spawn_remnant(enemy, enemy.vertices)
+	elif enemy is SPAWNER and not enemy._explodes_on_contact:
+		_spawn_children(enemy)
 	remove_child(enemy)
 	enemy.queue_free()
+
+
+func _spawn_children(parent: SPAWNER) -> void:
+	# 原版每次检查循环条件时重新抽取数量上限。
+	var index := 0
+	while index < ceili(parent.mass * 0.15 + randf() * 2.5):
+		var spread := 1.25 * parent.radius
+		var at := parent.position + Vector2(randf_range(-spread, spread), randf_range(-spread, spread))
+		var launch := parent.linear_velocity + Vector2(randf_range(-7.5, 7.5), randf_range(-7.5, 7.5)) * PLAYER.TICK_RATE
+		var enemy := SPAWNER.new()
+		enemy.setup_spawn(at, launch, _levels_cleared)
+		add_child(enemy)
+		enemies.append(enemy)
+		index += 1
 
 
 func _spawn_remnant(enemy: STARTER, points: PackedVector2Array) -> void:

@@ -17,8 +17,9 @@ const GUN_ROOM_TERRAIN := [
 	Rect2(10, -10, 100, 20), Rect2(-250, 50, 3500, 1750), Rect2(-200, 0, 950, 100),
 	Rect2(1575, 0, 500, 100), Rect2(725, 12, 50, 25), Rect2(725, 25, 75, 25), Rect2(750, 38, 75, 25),
 	Rect2(1525, 25, 75, 50), Rect2(1500, 38, 50, 25), Rect2(1550, 12, 50, 25),
-	Rect2(1600, -400, 50, 225), Rect2(1600, -600, 425, 250),
+	Rect2(1600, -400, 50, 225),
 ]
+const GUN_ROOM_EXIT_ROOF := [Rect2(1600, -600, 425, 250)]
 const GUN_ROOM_MEDICAL_SUPPLY := [Vector3(1298, -3500, 23), Vector3(1305, -3000, 35)]
 const GUN_ROOM_AMMO := [Vector2(1300, -2000), Vector2(1301, -2200)]
 
@@ -143,7 +144,7 @@ const ROOMS := [
 			Vector2(1303, -2400), Vector2(1301, -2500), Vector2(1306, -2600), Vector2(1304, -2700)],
 		"medical_supply": GUN_ROOM_MEDICAL_SUPPLY,
 		"spinners": [Vector3(1300, -3000, 25), Vector3(1301, -3200, 30)],
-		"terrain": GUN_ROOM_TERRAIN + AMMO_TUNNEL_ROOF,
+		"terrain": GUN_ROOM_TERRAIN + GUN_ROOM_EXIT_ROOF + AMMO_TUNNEL_ROOF,
 	},
 	{
 		"title": "ShotGun", "spawn": Vector2(60, -50),
@@ -152,7 +153,22 @@ const ROOMS := [
 		"starting_gun": &"shotgun", "ammo_tunnel": AMMO_TUNNEL, "open_exit_roof": true,
 		"ammo_positions": GUN_ROOM_AMMO, "medical_supply": GUN_ROOM_MEDICAL_SUPPLY,
 		"hoppers": [Vector3(1300, -3000, 25), Vector3(1301, -5000, 30), Vector3(1302, -7000, 35)],
-		"terrain": GUN_ROOM_TERRAIN + AMMO_TUNNEL_ROOF,
+		"terrain": GUN_ROOM_TERRAIN + GUN_ROOM_EXIT_ROOF + AMMO_TUNNEL_ROOF,
+	},
+	{
+		"title": "SuperBall", "spawn": Vector2(60, -50),
+		"room": Rect2(1600, -400, 400, 400), "hint_position": Vector2(750, 100),
+		"field_lesson": "clear_with_gun", "field_puzzle": {"door": Rect2(1612.5, -175, 25, 190)},
+		"starting_gun": &"super balls", "open_exit_roof": true, "shadow": Rect2(-150, -2800, 1500, 2450),
+		"hint": "use super balls to clear the room of mobs",
+		"ammo_positions": GUN_ROOM_AMMO, "medical_supply": GUN_ROOM_MEDICAL_SUPPLY,
+		"spawners": [Vector2(0, -800), Vector2(230, -800), Vector2(460, -800),
+			Vector2(690, -800), Vector2(920, -800), Vector2(1150, -800)],
+		"terrain": GUN_ROOM_TERRAIN + [Rect2(-225, -2800, 1450, 2000), Rect2(1350, -2800, 675, 2450)],
+		# Matter.js 的 fromVertices 将 (510, -430) 作为多边形质心。
+		"base": [Vector2(-168.341014, -510.737327), Vector2(1131.658986, -510.737327),
+			Vector2(1206.658986, -430.737327), Vector2(1206.658986, -350.737327),
+			Vector2(-168.341014, -350.737327)],
 	},
 ]
 

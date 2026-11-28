@@ -57,9 +57,11 @@
 
 第九关 `fire` 已接入武器球、选枪、弹药、射击、Starter 和残骸压按钮。无界面测试核验 Heal 进入 Fire、落下的武器球、选枪暂停、取消后补球、补充弹药、默认力场抑制开火、射击产生残骸、开门和通关。Windows 窗口核验选关、开场地形、敌人、按钮、门和提示。选择池现有钉枪、霰弹枪和弹跳球。后续武器接入后补齐原版候选池，并校准选择种子、伤害、掉落及物理轨迹。
 
-第十关 `nailGun` 已接入空仓钉枪、七颗弹药球、低生命时的治疗球、两只 Spinner 和清敌开门。无界面测试核验 Fire 进入 NailGun 时换枪、空仓、补弹、敌人落入场地、蓄力冲刺、射击、完整的五边形残骸和出口。选关列表在 960×540 测试中可滚动。Spinner 的随机护盾、原版与 Godot 的冲刺碰撞轨迹及本关实机流程待核验。
+第十关 `nailGun` 已接入空仓钉枪、七颗弹药球、低生命时的治疗球、两只 Spinner 和清敌开门。无界面测试核验 Fire 进入 NailGun 时换枪、空仓、补弹、敌人落入场地、蓄力冲刺、射击、完整的五边形残骸和出口。Windows 窗口核验 960×540 下滚动选关、空仓画面和初始提示。Spinner 的随机护盾、原版与 Godot 的冲刺碰撞轨迹及本关实机通关待核验。
 
-第十一关 `shotGun` 已接入 36 发备用弹、三只从不同高度落下的 Hopper、耗尽后的两颗补给球和清敌出口。无界面测试核验 NailGun 进入 ShotGun 时换枪、敌人落下和定向起跳、16 颗弹丸、后坐力、开火冷却、补弹和通关。Windows 窗口核验滚动选关、开场提示、三只 Hopper 入场和左键消耗一发弹药。Hopper 随机护盾、跳跃和弹丸碰撞轨迹的两端对照待补。下一关是 `superBall`。
+第十一关 `shotGun` 已接入 36 发备用弹、三只从不同高度落下的 Hopper、耗尽后的两颗补给球和清敌出口。无界面测试核验 NailGun 进入 ShotGun 时换枪、敌人落下和定向起跳、16 颗弹丸、后坐力、开火冷却、补弹和通关。Windows 窗口核验滚动选关、开场提示、三只 Hopper 入场和左键消耗一发弹药。Hopper 随机护盾、跳跃和弹丸碰撞轨迹的两端对照待补。
+
+第十二关 `superBall` 已接入上层地形、90 发弹药、Spawner 分裂、自爆小怪和清敌出口。使用基准仓库的 Matter.js 计算了上层多边形的实际顶点。无界面测试核验 ShotGun 进入 SuperBall 时换枪、一发三球、地面反弹、弹体过期、物理弹体命中、生成小怪、接触自爆、门和出口。Windows 窗口核验选关、上下层地形、六只 Spawner 和左键消耗一发弹药。Spawner 随机护盾和原版的逐步碰撞轨迹待比对。下一关是 `matterWave`。
 
 ### 验证和冻结
 
@@ -90,6 +92,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/heal_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/fire_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/nail_gun_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/shotgun_training.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/super_ball_training.gd
 godot --path . --windowed
 git diff --check
 ```

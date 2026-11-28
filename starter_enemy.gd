@@ -18,6 +18,8 @@ var _scan_direction := 1.0
 var _damage_scale := 1.0
 var body_color := Color("#9ccdc6")
 var contact_damage_scale := 0.35 * 0.5
+var leaves_remnant := true
+var _explodes_on_contact := false
 var _seen_distance_squared := 2000000.0
 var _uses_vision_cone := true
 
@@ -133,6 +135,15 @@ func hit_by_projectile(damage: float, player_position: Vector2) -> bool:
 	if health >= 0.01:
 		notice(player_position)
 	return true
+
+
+# 拼接小怪的接触伤害和自爆伤害，只有真实接触且玩家可受伤时执行。
+func hit_player() -> float:
+	var damage := clampf(0.025 * sqrt(mass), 0.05, 0.3)
+	if _explodes_on_contact:
+		health = 0.0
+		damage += clampf(0.03 * sqrt(mass), 0.01, 0.4)
+	return damage * contact_damage_scale
 
 
 func _check_vision(player_position: Vector2, offset: Vector2) -> void:
