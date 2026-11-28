@@ -39,6 +39,12 @@ func can_pull_power_up(point: Vector2, distance_squared: float) -> bool:
 		and (distance_squared < 10000.0 or _aim.dot(_origin.direction_to(point)) > cos(HALF_ARC))
 
 
+func drop_on_fire(player: PLAYER) -> void:
+	if holding:
+		_release(player, true)
+	target = null
+
+
 # 方块被搬运时随玩家位置更新。释放后由 Godot 物理处理重力和碰撞。
 func advance(origin: Vector2, aim_angle: float, pressed: bool, blocks: Array[BLOCK],
 	enemies: Array[STARTER], player: PLAYER, projectiles: Array[PROJECTILE] = []) -> void:

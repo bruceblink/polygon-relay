@@ -1,0 +1,110 @@
+extends Node2D
+
+const PLAYER := preload("res://player.gd")
+const PROJECTILE := preload("res://weapon_projectile.gd")
+const GUNS := {
+	&"nail gun": {"pack": 27.0, "description": "Fires nails faster as you hold the trigger."},
+	&"shotgun": {"pack": 1.6, "description": "Fires a wide burst of short-range pellets."},
+	&"super balls": {"pack": 4.05, "description": "Fires three balls that bounce and retain energy."},
+}
+
+signal enemy_impact(at: Vector2, damage: float)
+
+var gun: StringName
+var ammo := 0
+var projectiles: Array[PROJECTILE] = []
+var _ticks := 0
+var _ready_tick := 0
+var _nail_start := 0
+var _nail_next := 0.0
+var _flash_ticks := 0
+var _flash_point := Vector2.ZERO
+
+
+func equip(name: StringName) -> void:
+	gun = name
+	ammo = ceili(GUNS[gun].pack * 22.0)
+	_ready_tick = _ticks + 6
+
+
+func add_ammo() -> void:
+	ammo += ceili((randf() + randf()) * GUNS[gun].pack)
+
+
+# 射击用固定物理步计算冷却。有效开火每次扣一发，空仓尝试有独立冷却。
+func advance(player: PLAYER, fire_pressed: bool, field_pressed: bool) -> bool:
+	_ticks += 1
+	_flash_ticks = maxi(0, _flash_ticks - 1)
+	for index in range(projectiles.size() - 1, -1, -1):
+		var projectile := projectiles[index]
+		projectile.advance()
+		if projectile.lifetime < 0:
+			projectiles.remove_at(index)
+			remove_child(projectile)
+			projectile.queue_free()
+	queue_redraw()
+	if gun == &"" or not fire_pressed or field_pressed or _ticks <= _ready_tick:
+		return false
+	if ammo == 0:
+		_ready_tick = _ticks + 30
+		return true
+	match gun:
+		&"nail gun":
+			_fire_nail(player)
+		&"shotgun":
+			_fire_shotgun(player)
+		&"super balls":
+			_fire_balls(player)
+	ammo -= 1
+	return true
+
+
+func _fire_nail(player: PLAYER) -> void:
+	if _nail_next + 1.0 < _ticks:
+		_nail_start = _ticks
+	var delay := maxf(11.0 - 0.06 * (_ticks - _nail_start), 1.0)
+	_nail_next = _ticks + delay
+	_ready_tick = _ticks + floori(delay)
+	var angle := player.aim_angle + (randf() - 0.5) * (0.05 if player.crouched else 0.3) / delay
+	var launch := Vector2(player.motion.x * 0.8, player.motion.y * 0.5) + Vector2.from_angle(angle) * randf_range(30.0, 36.0)
+	_spawn(player, player.look_origin() + Vector2.from_angle(player.aim_angle) * 30.0, launch,
+		{"lifetime": floori(80.0 + randf() * 18.0), "size": Vector2(25, 2), "damage": 1.0, "min_speed": 10.0})
+
+
+func _fire_shotgun(player: PLAYER) -> void:
+	_ready_tick = _ticks + (73 if player.crouched else 56)
+	var facing := Vector2.from_angle(player.aim_angle)
+	var at := player.look_origin()
+	var recoil := (0.01 if player.crouched else 0.1) * (1000.0 / 18.0)
+	player.motion -= Vector2(facing.x, facing.y * 0.5) * recoil
+	_flash_point = at + facing * 20.0
+	_flash_ticks = 4
+	var spread := 0.65 if player.crouched else 1.3
+	for _index in 16:
+		var angle := player.aim_angle + (randf() - 0.5) * spread
+		_spawn(player, at, Vector2.from_angle(angle) * randf_range(52.0, 60.0),
+			{"lifetime": 40, "size": Vector2(22, 22), "min_speed": 15.0, "shrink": 0.966})
+
+
+func _fire_balls(player: PLAYER) -> void:
+	_ready_tick = _ticks + (23 if player.crouched else 15)
+	var spread := 0.08 if player.crouched else 0.13
+	var speed := 43.0 if player.crouched else 36.0
+	for index in range(-1, 2):
+		var direction := Vector2.from_angle(player.aim_angle + spread * index)
+		_spawn(player, player.look_origin() + direction * 30.0, direction * speed,
+			{"lifetime": randi_range(270, 359), "radius": 11.0, "bounce": 1.0, "gravity": 1000.0,
+			"friction": 0.0, "angle": player.aim_angle})
+
+
+func _spawn(player: PLAYER, at: Vector2, motion: Vector2, spec: Dictionary) -> void:
+	var projectile := PROJECTILE.new()
+	projectile.setup(at, motion, spec, player)
+	projectile.enemy_impact.connect(enemy_impact.emit)
+	projectiles.append(projectile)
+	add_child(projectile)
+
+
+func _draw() -> void:
+	if _flash_ticks > 0:
+		draw_circle(_flash_point, 35.0, Color("#ffbb00"), true, -1.0, true)

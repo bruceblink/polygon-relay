@@ -106,6 +106,15 @@ func hit_by_block(block_mass: float, block_velocity: Vector2, relative_velocity:
 	return damage
 
 
+func hit_by_projectile(damage: float, player_position: Vector2) -> bool:
+	if health < 0.01:
+		return false
+	health -= damage * 0.5 * _damage_scale / sqrt(mass)
+	if health >= 0.01:
+		notice(player_position)
+	return true
+
+
 func _check_vision(player_position: Vector2, offset: Vector2) -> void:
 	if _recall == 0 and Vector2.from_angle(rotation).dot(offset.normalized()) <= _look_range:
 		return

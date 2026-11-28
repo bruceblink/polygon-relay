@@ -5,6 +5,7 @@ const TITLE := preload("res://title.gd")
 const TUTORIAL := preload("res://tutorial.gd")
 const FIELD_TRAINING := preload("res://field_training.gd")
 const DEFLECT_TRAINING := preload("res://deflect_training.gd")
+const WEAPONS := preload("res://training_weapons.gd")
 const HUD_FONT := preload("res://ui/monospace.tres")
 const WORLD_COLOR := Color("#e1e1e1")
 const TERRAIN_COLOR := Color("#444444")
@@ -24,12 +25,16 @@ const THROW_AT_HINTS := ["throw the block at the mobs to open the door"]
 const DEFLECT_HINTS := ["use your field to deflect the mobs"]
 const HEAL_INTRO := "your health is displayed in the top left corner"
 const HEAL_HINTS := ["use your field to pick up heal orbs until your health is full"]
+const FIRE_HINTS := ["use your field to pick up the orb", "choose a gun",
+	"use the left mouse button to shoot the mobs", "drop a block on the red button to open the door"]
 
 var _player := PLAYER.new()
 var _camera := Camera2D.new()
 var _title := TITLE.new()
 var _hud := Node2D.new()
 var _foreground := Node2D.new()
+var _gun_draft := CenterContainer.new()
+var _gun_cards := VBoxContainer.new()
 var _terrain: StaticBody2D
 var _field_training: FIELD_TRAINING
 var _deflect_training: DEFLECT_TRAINING
@@ -43,6 +48,7 @@ var _exit_ticks := 0
 var _edge_zoom := 1.0
 var _jump_queued := false
 var _field_queued := false
+var _fire_queued := false
 var _cursor := Vector2.ZERO
 var _clock_text := ""
 var _health_bar_target := 0.0
@@ -51,6 +57,7 @@ var _health_bar_width := 0.0
 var _health_bar_age := 1.0
 var _entrance_outline: PackedVector2Array
 var _exit_outline: PackedVector2Array
+var _exit_position := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -67,6 +74,10 @@ func _ready() -> void:
 	var field_mouse := InputEventMouseButton.new()
 	field_mouse.button_index = MOUSE_BUTTON_RIGHT
 	InputMap.action_add_event(&"field", field_mouse)
+	InputMap.add_action(&"fire_gun")
+	var fire_mouse := InputEventMouseButton.new()
+	fire_mouse.button_index = MOUSE_BUTTON_LEFT
+	InputMap.action_add_event(&"fire_gun", fire_mouse)
 	_show_title()
 
 
@@ -81,6 +92,11 @@ func _render_setup() -> void:
 	add_child(ui)
 	ui.add_child(_title)
 	ui.add_child(_hud)
+	ui.add_child(_gun_draft)
+	_gun_draft.add_child(_gun_cards)
+	_gun_cards.add_theme_constant_override("separation", 10)
+	_gun_draft.hide()
+	_gun_draft.mouse_filter = Control.MOUSE_FILTER_STOP
 	_title.training_requested.connect(_load_room)
 	_hud.draw.connect(_draw_hud)
 	get_viewport().size_changed.connect(_resize)
@@ -102,6 +118,11 @@ func _input(event: InputEvent) -> void:
 		_cursor = event.position
 	if event.is_echo():
 		return
+	if _gun_draft.visible:
+		if event.is_action_pressed(&"ui_cancel"):
+			_finish_gun_draft(&"")
+			get_viewport().set_input_as_handled()
+		return
 	if _room_index >= 0 and not _is_paused:
 		if event.is_action_pressed(&"jump"):
 			# 短按可能在一次物理更新前完成，保留按下事件供跳跃缓冲使用。
@@ -110,6 +131,8 @@ func _input(event: InputEvent) -> void:
 			_update_instruction(true)
 		if _room.has("field_lesson") and event.is_action_pressed(&"field"):
 			_field_queued = true
+		if _room.has("weapon_orb") and event.is_action_pressed(&"fire_gun"):
+			_fire_queued = true
 	if event.is_action_pressed(&"fullscreen"):
 		var is_fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_fullscreen
@@ -146,6 +169,7 @@ func _load_room(index: int, advancing: bool = false) -> void:
 	_is_paused = false
 	_jump_queued = false
 	_field_queued = false
+	_fire_queued = false
 	_exit_ticks = 0
 	_edge_zoom = 1.0
 	_health_bar_target = 0.0
@@ -176,7 +200,8 @@ func _load_room(index: int, advancing: bool = false) -> void:
 		add_child(_deflect_training)
 		_deflect_training.setup(spawn, _player)
 	_entrance_outline = _arch(spawn + Vector2(-50.0, 20.0), 30.0, 170.0)
-	_exit_outline = _arch(TUTORIAL.EXIT, 20.0, 170.6667)
+	_exit_position = _room.get("exit", TUTORIAL.EXIT)
+	_exit_outline = _arch(_exit_position, 20.0, 170.6667)
 	_player.respawn(spawn)
 	_player.show()
 	_camera.position = spawn
@@ -192,6 +217,7 @@ func _load_room(index: int, advancing: bool = false) -> void:
 
 
 func _close_terrain() -> void:
+	_gun_draft.hide()
 	if is_instance_valid(_field_training):
 		_field_training.field.reset(_player)
 		remove_child(_field_training)
@@ -218,7 +244,7 @@ func _add_terrain_rectangle(rect: Rect2) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if _room_index < 0 or _is_paused:
+	if _room_index < 0 or _is_paused or _gun_draft.visible:
 		return
 	var right := Input.is_action_pressed(&"walk_right")
 	_player.advance(Input.is_action_pressed(&"walk_left"), right,
@@ -235,10 +261,15 @@ func _physics_process(_delta: float) -> void:
 		var field_pressed := Input.is_action_pressed(&"field") or _field_queued
 		_field_queued = false
 		if is_instance_valid(_field_training):
-			_field_training.advance(_player, field_pressed)
+			var fire_pressed := Input.is_action_pressed(&"fire_gun") or _fire_queued
+			_fire_queued = false
+			_field_training.advance(_player, field_pressed, fire_pressed)
 		else:
 			_deflect_training.advance(_player, field_pressed)
 		_advance_field_instruction(field_pressed)
+		if _room.has("weapon_orb") and not _field_training.weapon_choices.is_empty():
+			_show_gun_draft()
+			return
 	if _update_exit():
 		if _room_index + 1 == TUTORIAL.ROOMS.size():
 			_show_title(true)
@@ -250,7 +281,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if _room_index < 0:
 		return
-	if _room.has("heal_orbs"):
+	if _room.has("heal_orbs") or _room.has("weapon_orb"):
 		var width := floorf(300.0 * _field_training.player_health ** 1.4)
 		if width != _health_bar_target:
 			_health_bar_from = _health_bar_width
@@ -286,6 +317,20 @@ func _advance_field_instruction(pressed: bool) -> void:
 			next = int(_field_training.enemies.is_empty())
 		"heal":
 			next = int(_field_training.player_health == 1.0)
+		"fire":
+			match _field_instruction:
+				0:
+					if not _field_training.weapon_choices.is_empty():
+						next = 1
+				1:
+					if _field_training.weapon_choices.is_empty():
+						next = 2
+				2:
+					if _field_training.enemies.size() < 2:
+						next = 3
+				3:
+					if _field_training.button_pressed:
+						next = 4
 		_:
 			var field := _field_training.field
 			match _field_instruction:
@@ -306,7 +351,7 @@ func _advance_field_instruction(pressed: bool) -> void:
 
 # 出口只在玩家进入范围且竖直速度低于阈值时充能。
 func _update_exit() -> bool:
-	var offset: Vector2 = _player.position - TUTORIAL.EXIT
+	var offset := _player.position - _exit_position
 	var inside := offset.x > 0.0 and offset.x < 100.0 and offset.y > -250.0 and offset.y < 35.0
 	if inside and _player.motion.y < 0.15:
 		_exit_ticks += 1
@@ -335,6 +380,7 @@ func _update_camera() -> void:
 
 
 func _resize() -> void:
+	_gun_draft.size = get_viewport_rect().size
 	if _room_index >= 0:
 		_camera.zoom = Vector2.ONE * (get_viewport_rect().size.y / TUTORIAL.ZOOM_SCALE / _edge_zoom)
 	queue_redraw()
@@ -377,6 +423,8 @@ func _draw_foreground() -> void:
 	_foreground.draw_rect(_room.room, Color(0.0, 1.0, 1.0, 0.05))
 	if _room.has("projectile_lane"):
 		_foreground.draw_rect(_room.projectile_lane, Color(1.0, 0.0, 1.0, 0.013))
+	if _room.has("ammo_tunnel"):
+		_foreground.draw_rect(_room.ammo_tunnel, Color(0.0, 0.0, 0.0, 0.4))
 	if _room.has("shadow"):
 		_foreground.draw_rect(_room.shadow, Color(0.0, 0.0, 0.0, 0.2))
 	var progress := float(_exit_ticks) / EXIT_TICKS
@@ -403,8 +451,13 @@ func _draw_hud() -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 19, TERRAIN_COLOR)
 		return
 	_draw_instruction(size)
-	if _room.has("heal_orbs"):
+	if _room.has("heal_orbs") or _room.has("weapon_orb"):
 		_draw_health_bar()
+	if _room.has("weapon_orb") and _field_training.weapons.gun != &"":
+		_draw_gun_hud()
+	if _gun_draft.visible:
+		_hud.draw_rect(Rect2(Vector2.ZERO, size), Color(0.6, 0.6, 0.6, 0.9))
+		return
 	if _is_paused:
 		_hud.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.32))
 		var label := "paused  ·  P to resume  ·  Esc for title"
@@ -468,6 +521,8 @@ func _field_hints() -> Array:
 			return DEFLECT_HINTS
 		"heal":
 			return HEAL_HINTS
+		"fire":
+			return FIRE_HINTS
 		_:
 			return HOLD_HINTS
 
@@ -479,3 +534,74 @@ func _draw_health_bar() -> void:
 	_hud.draw_rect(Rect2(at, Vector2(_health_bar_width, 20.0)), fill)
 	var edge := fill if _field_training.player_health == 1.0 else Color("#33a27d")
 	_hud.draw_rect(Rect2(at + Vector2(_health_bar_width, 0.0), Vector2(2.0, 20.0)), edge)
+
+
+func _draw_gun_hud() -> void:
+	var weapons := _field_training.weapons
+	var label := "%s - %d" % [weapons.gun, weapons.ammo]
+	var width := HUD_FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
+	_hud.draw_rect(Rect2(15.0, 82.0, width + 10.0, 28.0), Color(1.0, 1.0, 1.0, 0.2))
+	_hud.draw_string(HUD_FONT, Vector2(20.0, 104.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color("#222222"))
+
+
+# 选枪时暂停场景和物理，保留界面输入。关闭选择后恢复同一关卡。
+func _show_gun_draft() -> void:
+	for child in _gun_cards.get_children():
+		_gun_cards.remove_child(child)
+		child.queue_free()
+	var cancel := Button.new()
+	cancel.text = "cancel"
+	cancel.custom_minimum_size = Vector2(115.0, 36.0)
+	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_style_gun_card(cancel, 18)
+	cancel.pressed.connect(_finish_gun_draft.bind(&""))
+	_gun_cards.add_child(cancel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_gun_cards.add_child(row)
+	for gun in _field_training.weapon_choices:
+		var card := Button.new()
+		card.text = "%s\n\n%s" % [gun, WEAPONS.GUNS[gun].description]
+		card.custom_minimum_size = Vector2(clampf((get_viewport_rect().size.x - 42.0) / 2.0, 155.0, 292.0), 146.0)
+		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_style_gun_card(card, 21)
+		card.pressed.connect(_finish_gun_draft.bind(gun))
+		row.add_child(card)
+	_gun_draft.show()
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	# 原版等待 200 毫秒再接受鼠标选择，防止刚进入界面时误点。
+	var current := _field_training
+	_gun_draft.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	await get_tree().create_timer(0.2, true).timeout
+	if _field_training == current and _gun_draft.visible:
+		_gun_draft.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_ENABLED
+
+
+func _style_gun_card(button: Button, font_size: int) -> void:
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_override("font", HUD_FONT)
+	button.add_theme_font_size_override("font_size", font_size)
+	button.add_theme_color_override("font_color", Color("#252535"))
+	button.add_theme_color_override("font_hover_color", Color("#252535"))
+	button.add_theme_color_override("font_pressed_color", Color("#252535"))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#eeeef5")
+	style.border_color = Color("#99a0ad")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
+	button.add_theme_stylebox_override("normal", style)
+	var hover := style.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#dce7f2")
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", hover)
+
+
+func _finish_gun_draft(gun: StringName) -> void:
+	_field_training.finish_weapon_choice(gun)
+	_gun_draft.hide()
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN

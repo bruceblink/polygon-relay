@@ -6,6 +6,7 @@ const ORB_LAYER := 64
 
 var radius := 0.0
 var age := 0
+var tint := COLOR
 
 
 func setup(at: Vector2, size: float, launch := Vector2.ZERO) -> void:
@@ -41,4 +42,4 @@ func pull(offset: Vector2, distance: float) -> void:
 
 func _draw() -> void:
 	var alpha := 0.4 * sin(age * 0.15) + 0.6
-	draw_circle(Vector2.ZERO, minf(float(age), radius), Color(COLOR, alpha), true, -1.0, true)
+	draw_circle(Vector2.ZERO, minf(float(age), radius), Color(tint, alpha), true, -1.0, true)

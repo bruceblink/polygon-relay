@@ -92,7 +92,8 @@ func _run() -> void:
 			break
 		await physics_frame
 	Input.action_release(&"walk_right")
-	if not _expect(_game._room_index == -1 and _game._completed, "The player walks through the open door and charges the Heal exit"):
+	if not _expect(_game._room_index == 8 and _game._field_training.player_health == 1.0,
+		"The player charges the Heal exit and starts Fire with full health"):
 		return
 	print("Heal passed: initial HUD state, field-only pickup, direction, healing amounts, excess healing, door and exit.")
 	quit()

@@ -109,6 +109,22 @@ const ROOMS := [
 			Rect2(750, -24, 650, 100), Rect2(1600, -400, 50, 225),
 		],
 	},
+	{
+		"title": "Fire", "spawn": Vector2(60, -50), "exit": Vector2(1775, 30),
+		"room": Rect2(1600, -350, 400, 400), "hint_position": Vector2(750, 100),
+		"field_lesson": "fire", "field_puzzle": {"door": Rect2(1612.5, -125, 25, 190)},
+		"button": Vector2(400, 0), "weapon_orb": Vector2(1300, -1500), "open_exit_roof": true,
+		"ammo_tunnel": Rect2(1250, -2800, 100, 2200),
+		"enemies": [Vector3(900, -300, 35), Vector3(1400, -400, 44)],
+		"terrain": [
+			Rect2(10, -10, 100, 20), Rect2(-250, 50, 3500, 1750), Rect2(-200, 0, 950, 100),
+			Rect2(-150, -2800, 1400, 2200), Rect2(1350, -2800, 675, 2200),
+			Rect2(725, -588, 50, 25), Rect2(725, -600, 75, 25), Rect2(750, -612, 75, 25),
+			Rect2(-275, -650, 1025, 87), Rect2(725, 12, 50, 25),
+			Rect2(725, 25, 75, 25), Rect2(750, 38, 75, 25),
+			Rect2(1600, -600, 425, 300), Rect2(1600, -400, 50, 275),
+		],
+	},
 ]
 
 const COMMON_TERRAIN := [

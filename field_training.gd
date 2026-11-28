@@ -5,6 +5,7 @@ const BLOCK := preload("res://field_block.gd")
 const STARTER := preload("res://starter_enemy.gd")
 const PLAYER := preload("res://player.gd")
 const HEAL_ORB := preload("res://heal_orb.gd")
+const WEAPONS := preload("res://training_weapons.gd")
 
 const BUTTON_WIDTH := 126.0
 const DOOR_TRAVEL := 185.0
@@ -18,6 +19,12 @@ var _blocks: Array[BLOCK] = []
 var door: AnimatableBody2D
 var block_on_button := false
 var heal_orbs: Array[HEAL_ORB] = []
+var weapons: WEAPONS
+var weapon_orb: HEAL_ORB
+var weapon_choices: Array[StringName] = []
+var button_pressed: bool:
+	get:
+		return _pressed
 
 var _button: Vector2
 var _door_rect: Rect2
@@ -27,6 +34,9 @@ var _cleanup_y := -INF
 var _pressed := false
 var _uses_button := false
 var _uses_heal := false
+var _has_replacement_block := false
+var _orb_is_ammo := false
+var _recent_weapon_choices: Array[StringName] = []
 var _player: PLAYER
 var _hurt_cooldown := 0
 var player_health := 1.0
@@ -45,6 +55,7 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 	_player = player
 	_uses_button = room.has("button")
 	_uses_heal = room.has("heal_orbs")
+	_has_replacement_block = data.has("block")
 	_cleanup_y = room.get("block_cleanup_y", -INF)
 	_door_rect = data.door
 	if _uses_button:
@@ -59,7 +70,7 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 	door.position = _door_rect.get_center()
 	_add_rectangle(door, _door_rect.size)
 	add_child(door)
-	if data.has("block"):
+	if _has_replacement_block:
 		_replacement_center = data.respawn_block
 		var spawn: Rect2 = data.block
 		var half := spawn.size * 0.5
@@ -76,10 +87,16 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		enemy.setup(Vector2(entry.x, entry.y), entry.z, levels_cleared)
 		add_child(enemy)
 		enemies.append(enemy)
+	if room.has("weapon_orb"):
+		player_health = 0.25 if levels_cleared == 0 else 1.0
+		weapons = WEAPONS.new()
+		weapons.enemy_impact.connect(_show_impact)
+		add_child(weapons)
+		_spawn_weapon_orb(room.weapon_orb, false)
 	add_child(field)
 
 
-func advance(player: PLAYER, pressed: bool) -> void:
+func advance(player: PLAYER, pressed: bool, shoot: bool = false) -> void:
 	_hurt_cooldown = maxi(0, _hurt_cooldown - 1)
 	for index in range(enemies.size() - 1, -1, -1):
 		var enemy := enemies[index]
@@ -98,6 +115,10 @@ func advance(player: PLAYER, pressed: bool) -> void:
 	field.advance(player.look_origin(), player.aim_angle, pressed, _blocks, enemies, player)
 	if _uses_heal:
 		_update_heal(player)
+	if weapons != null:
+		_update_weapon_orb(player)
+		if weapon_choices.is_empty() and weapons.advance(player, shoot, pressed):
+			field.drop_on_fire(player)
 	_update_player_contact(player)
 	for index in range(_impacts.size() - 1, -1, -1):
 		_impacts[index].w -= 1.0
@@ -111,6 +132,55 @@ func _spawn_heal(at: Vector2, radius: float, launch := Vector2.ZERO) -> void:
 	orb.setup(at, radius, launch)
 	heal_orbs.append(orb)
 	add_child(orb)
+
+
+func _spawn_weapon_orb(at: Vector2, is_ammo: bool) -> void:
+	_orb_is_ammo = is_ammo
+	weapon_orb = HEAL_ORB.new()
+	weapon_orb.setup(at, 17.0 if is_ammo else 35.0)
+	weapon_orb.tint = Color("#446677") if is_ammo else Color("#2266aa")
+	add_child(weapon_orb)
+
+
+# 取消选择或耗尽弹药后，补给从顶部通道落下。收取武器球时准备两个可选武器。
+func _update_weapon_orb(player: PLAYER) -> void:
+	if weapon_orb == null:
+		if weapon_choices.is_empty() and weapons.ammo == 0:
+			_spawn_weapon_orb(Vector2(1300.0, -2000.0), weapons.gun != &"")
+		return
+	var orb := weapon_orb
+	orb.age += 1
+	orb.queue_redraw()
+	var offset := player.look_origin() - orb.position
+	var distance_squared := offset.length_squared() + 10.0
+	if orb.age < 10 or not field.can_pull_power_up(orb.position, distance_squared):
+		return
+	orb.pull(offset, sqrt(distance_squared))
+	if distance_squared >= 5000.0:
+		return
+	player.motion += orb.linear_velocity / PLAYER.TICK_RATE * (4.0 * orb.mass / 5.0)
+	weapon_orb = null
+	remove_child(orb)
+	orb.queue_free()
+	if _orb_is_ammo:
+		weapons.add_ammo()
+		return
+	var choices: Array[StringName] = []
+	choices.assign(WEAPONS.GUNS.keys())
+	for recent in _recent_weapon_choices:
+		if choices.size() > 2:
+			choices.erase(recent)
+	choices.shuffle()
+	weapon_choices = choices.slice(0, 2)
+	_recent_weapon_choices = weapon_choices.duplicate()
+
+
+func finish_weapon_choice(gun: StringName) -> void:
+	if gun in weapon_choices:
+		weapons.equip(gun)
+	weapon_choices.clear()
+	_hurt_cooldown = maxi(5, _hurt_cooldown)
+	field.drop_on_fire(_player)
 
 
 # 教学使用默认治疗倍率。每步至多收取一颗，溢出超过 20% 时生成一颗剩余治疗球。
@@ -170,9 +240,9 @@ func _clear_escaped_block(player: PLAYER) -> void:
 			remove_child(candidate)
 			candidate.queue_free()
 			break
-	if _blocks.is_empty():
+	if _blocks.is_empty() and _has_replacement_block:
 		_spawn_block(_replacement_center, _block_shape)
-	block = _blocks[0]
+	block = _blocks[0] if not _blocks.is_empty() else null
 
 
 func _spawn_block(center: Vector2, points: PackedVector2Array) -> BLOCK:
@@ -239,13 +309,18 @@ func _button_base() -> PackedVector2Array:
 
 func _update_button(player: PLAYER) -> void:
 	var strip := Rect2(_button + Vector2(2, -11), Vector2(BUTTON_WIDTH - 2, 3))
-	block_on_button = block.bounds().intersects(strip, true)
+	var pressing_block: BLOCK
+	for candidate in _blocks:
+		if candidate.bounds().intersects(strip, true):
+			pressing_block = candidate
+			break
+	block_on_button = pressing_block != null
 	var head_top := -17.43 if player.crouched else -55.06
 	var player_bounds := Rect2(player.position + Vector2(-25, head_top), Vector2(50, 72.57 - head_top))
 	var pressed := block_on_button or player_bounds.intersects(strip, true)
-	if block_on_button and not _pressed and not field.holding:
-		block.position.x = strip.position.x + BUTTON_WIDTH / 2.0
-		block.linear_velocity = Vector2.ZERO
+	if block_on_button and not _pressed and (not field.holding or field.target != pressing_block):
+		pressing_block.position.x = strip.position.x + BUTTON_WIDTH / 2.0
+		pressing_block.linear_velocity = Vector2.ZERO
 	_pressed = pressed
 
 
