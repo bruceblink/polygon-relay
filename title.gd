@@ -1,0 +1,126 @@
+extends Node2D
+
+signal training_requested(index: int)
+
+const TUTORIAL := preload("res://tutorial.gd")
+const INK := Color("#333333")
+const ACTIVE := Color("#00c8ff")
+const FONT := preload("res://ui/arial.tres")
+
+var _picker := false
+var _menu: VBoxContainer
+var _training: Button
+var _preview: Texture2D = preload("res://ui/mouse.svg")
+
+
+func _ready() -> void:
+	_menu = VBoxContainer.new()
+	_menu.add_theme_constant_override("separation", 6)
+	add_child(_menu)
+	_training = _add_button("training")
+	_training.pressed.connect(_toggle_picker)
+	for index in range(TUTORIAL.ROOMS.size()):
+		var button := _add_button(TUTORIAL.ROOMS[index].title)
+		button.pressed.connect(_select.bind(index))
+		button.hide()
+	get_viewport().size_changed.connect(_position_menu)
+	_position_menu()
+
+
+func _add_button(title: String) -> Button:
+	var button := Button.new()
+	button.text = title
+	button.custom_minimum_size = Vector2(142.0, 46.0)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_override("font", FONT)
+	button.add_theme_font_size_override("font_size", 25)
+	button.add_theme_color_override("font_color", INK)
+	button.add_theme_color_override("font_hover_color", INK)
+	button.add_theme_color_override("font_pressed_color", INK)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color.WHITE
+	normal.border_color = INK
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(8)
+	button.add_theme_stylebox_override("normal", normal)
+	var highlighted := normal.duplicate() as StyleBoxFlat
+	highlighted.bg_color = Color("#eeeeee")
+	button.add_theme_stylebox_override("hover", highlighted)
+	button.add_theme_stylebox_override("pressed", highlighted)
+	_menu.add_child(button)
+	return button
+
+
+func _toggle_picker() -> void:
+	_picker = not _picker
+	for index in range(1, _menu.get_child_count()):
+		(_menu.get_child(index) as Button).visible = _picker
+	_position_menu()
+
+
+func _select(index: int) -> void:
+	if _picker:
+		_toggle_picker()
+	_training.release_focus()
+	training_requested.emit(index)
+
+
+func _position_menu() -> void:
+	var menu_height := 202.0 if _picker else 46.0
+	_menu.position = get_viewport_rect().size - Vector2(146.0, menu_height + 4.0)
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	var viewport_size := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, viewport_size), Color("#e2e9ec"))
+	var scale_factor := minf(viewport_size.x, viewport_size.y) / 800.0
+	var origin := (viewport_size - Vector2.ONE * 800.0 * scale_factor) / 2.0
+	draw_set_transform(origin, 0.0, Vector2.ONE * scale_factor)
+	var name_font_size := 72
+	var name_width := FONT.get_string_size("Polygon Relay", HORIZONTAL_ALIGNMENT_LEFT,
+		-1, name_font_size).x
+	draw_string(FONT, Vector2(400.0 - name_width / 2.0, 301.0), "Polygon Relay",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, name_font_size, INK)
+
+	draw_texture_rect(_preview, Rect2(450, 430, 190, 195), false)
+	_draw_key(Vector2(105, 480), "Q", KEY_Q, false)
+	_draw_key(Vector2(161, 480), "W", KEY_W, true)
+	_draw_key(Vector2(217, 480), "E", KEY_E, false)
+	_draw_key(Vector2(297, 480), "O", KEY_O, false)
+	_draw_key(Vector2(353, 480), "P", KEY_P, false)
+	_draw_key(Vector2(105, 536), "A", KEY_A, true)
+	_draw_key(Vector2(161, 536), "S", KEY_S, true)
+	_draw_key(Vector2(217, 536), "D", KEY_D, true)
+	_draw_legend("guns", Vector2(169, 438), [Vector2(164, 433), Vector2(128, 433), Vector2(128, 474)])
+	_draw_legend("", Vector2.ZERO, [Vector2(205, 433), Vector2(242, 433), Vector2(242, 474)])
+	_draw_legend("fullscreen", Vector2(292, 596), [Vector2(321, 533), Vector2(321, 583)])
+	_draw_legend("pause", Vector2(356, 566), [Vector2(374, 533), Vector2(374, 553)])
+	_draw_legend("move", Vector2(165, 638), [Vector2(184, 625), Vector2(184, 590)])
+	_draw_legend("fire", Vector2(450, 438), [Vector2(461, 442), Vector2(461, 492), Vector2(499, 492)])
+	_draw_legend("field", Vector2(629, 438), [Vector2(643, 442), Vector2(643, 492), Vector2(605, 492)])
+
+
+func has_menu_focus() -> bool:
+	var focused := get_viewport().gui_get_focus_owner()
+	return focused != null and _menu.is_ancestor_of(focused)
+
+
+func _draw_key(origin: Vector2, letter: String, key: Key, movement: bool) -> void:
+	var box := Rect2(origin, Vector2(48, 48))
+	var stroke := INK if movement else Color("#777777")
+	draw_rect(box, ACTIVE if Input.is_physical_key_pressed(key) else Color.WHITE)
+	draw_rect(box, stroke, false, 2.0 if movement else 1.2)
+	var font_size := 30
+	var width := FONT.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var baseline := origin + Vector2((48.0 - width) / 2.0, 35)
+	draw_string_outline(FONT, baseline, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 2, stroke)
+	draw_string(FONT, baseline, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
+
+
+func _draw_legend(label: String, baseline: Vector2, points: Array) -> void:
+	draw_polyline(PackedVector2Array(points), Color("#aaaaaa"), 1.0, true)
+	draw_string(FONT, baseline, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#999999"))

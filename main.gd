@@ -1,0 +1,320 @@
+extends Node2D
+
+const PLAYER := preload("res://player.gd")
+const TITLE := preload("res://title.gd")
+const TUTORIAL := preload("res://tutorial.gd")
+const HUD_FONT := preload("res://ui/monospace.tres")
+const WORLD_COLOR := Color("#e1e1e1")
+const TERRAIN_COLOR := Color("#444444")
+const EXIT_TICKS := 88
+const WALK_HINT := "exit through the blue door"
+
+var _player := PLAYER.new()
+var _camera := Camera2D.new()
+var _title := TITLE.new()
+var _hud := Node2D.new()
+var _foreground := Node2D.new()
+var _terrain: StaticBody2D
+var _room: Dictionary
+var _room_index := -1
+var _instruction_done := false
+var _is_paused := false
+var _completed := false
+var _exit_ticks := 0
+var _edge_zoom := 1.0
+var _jump_queued := false
+var _clock_text := ""
+var _entrance_outline: PackedVector2Array
+var _exit_outline: PackedVector2Array
+
+
+func _ready() -> void:
+	_render_setup()
+	_bind_keys(&"walk_left", [KEY_A, KEY_LEFT])
+	_bind_keys(&"walk_right", [KEY_D, KEY_RIGHT])
+	_bind_keys(&"jump", [KEY_W, KEY_UP])
+	_bind_keys(&"crouch", [KEY_S, KEY_DOWN])
+	_bind_keys(&"pause_game", [KEY_P])
+	_bind_keys(&"fullscreen", [KEY_O])
+	_show_title()
+
+
+func _render_setup() -> void:
+	add_child(_player)
+	add_child(_camera)
+	_camera.make_current()
+	_foreground.z_index = 1
+	add_child(_foreground)
+	_foreground.draw.connect(_draw_foreground)
+	var ui := CanvasLayer.new()
+	add_child(ui)
+	ui.add_child(_title)
+	ui.add_child(_hud)
+	_title.training_requested.connect(_load_room)
+	_hud.draw.connect(_draw_hud)
+	get_viewport().size_changed.connect(_resize)
+
+
+func _bind_keys(action: StringName, keys: Array[Key]) -> void:
+	InputMap.add_action(action)
+	for key in keys:
+		var input_event := InputEventKey.new()
+		input_event.physical_keycode = key
+		InputMap.action_add_event(action, input_event)
+		var logical_event := InputEventKey.new()
+		logical_event.keycode = key
+		InputMap.action_add_event(action, logical_event)
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_echo():
+		return
+	if _room_index >= 0 and not _is_paused:
+		if event.is_action_pressed(&"jump"):
+			# 短按可能在一次物理更新前完成，保留按下事件供跳跃缓冲使用。
+			_jump_queued = true
+		elif not _instruction_done and event.is_action_pressed(&"walk_right"):
+			_update_instruction(true)
+	if event.is_action_pressed(&"fullscreen"):
+		var is_fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_fullscreen
+			else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif _room_index >= 0 and event.is_action_pressed(&"pause_game"):
+		_is_paused = not _is_paused
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if _is_paused else Input.MOUSE_MODE_HIDDEN
+	elif _room_index >= 0 and event.is_action_pressed(&"ui_cancel"):
+		_show_title()
+	elif _room_index < 0 and event.is_action_pressed(&"ui_accept") and not _title.has_menu_focus():
+		_load_room(0)
+
+
+func _show_title(completed: bool = false) -> void:
+	_close_terrain()
+	_room_index = -1
+	_completed = completed
+	_title.show()
+	_player.hide()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_resize()
+
+
+func _load_room(index: int) -> void:
+	_close_terrain()
+	_room_index = index
+	_room = TUTORIAL.ROOMS[index]
+	_instruction_done = false
+	_is_paused = false
+	_jump_queued = false
+	_exit_ticks = 0
+	_edge_zoom = 1.0
+	_clock_text = "%.0f s" % Time.get_unix_time_from_system()
+
+	_terrain = StaticBody2D.new()
+	add_child(_terrain)
+	for rect: Rect2 in TUTORIAL.COMMON_TERRAIN:
+		_add_terrain_rectangle(rect)
+	for rect: Rect2 in _room.terrain:
+		_add_terrain_rectangle(rect)
+	if _room.has("base"):
+		var base := CollisionPolygon2D.new()
+		base.polygon = PackedVector2Array(_room.base)
+		_terrain.add_child(base)
+	var spawn: Vector2 = _room.spawn
+	_entrance_outline = _arch(spawn + Vector2(-50.0, 20.0), 30.0, 170.0)
+	_exit_outline = _arch(TUTORIAL.EXIT, 20.0, 170.6667)
+	_player.respawn(spawn)
+	_player.show()
+	_camera.position = spawn
+	_camera.force_update_scroll()
+	_title.hide()
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	RenderingServer.set_default_clear_color(WORLD_COLOR)
+	_resize()
+
+
+func _close_terrain() -> void:
+	if is_instance_valid(_terrain):
+		remove_child(_terrain)
+		_terrain.queue_free()
+		_terrain = null
+
+
+func _add_terrain_rectangle(rect: Rect2) -> void:
+	var collision := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = rect.size
+	collision.position = rect.get_center()
+	collision.shape = shape
+	_terrain.add_child(collision)
+
+
+func _physics_process(_delta: float) -> void:
+	if _room_index < 0 or _is_paused:
+		return
+	var right := Input.is_action_pressed(&"walk_right")
+	_player.advance(Input.is_action_pressed(&"walk_left"), right,
+		Input.is_action_pressed(&"crouch"), Input.is_action_pressed(&"jump"),
+		_jump_queued or Input.is_action_just_pressed(&"jump"))
+	_jump_queued = false
+	if _player.look_origin().y > TUTORIAL.FALL_HEIGHT:
+		_player.respawn(_room.spawn)
+		_camera.position = _room.spawn
+	if not _instruction_done:
+		_update_instruction(right)
+	if _update_exit():
+		if _room_index + 1 == TUTORIAL.ROOMS.size():
+			_show_title(true)
+		else:
+			_load_room(_room_index + 1)
+		return
+	_update_camera()
+
+
+func _process(_delta: float) -> void:
+	if _room_index < 0:
+		return
+	_player.queue_redraw()
+	_foreground.queue_redraw()
+	_hud.queue_redraw()
+
+
+func _update_instruction(right: bool) -> void:
+	match _room_index:
+		0:
+			_instruction_done = right
+		1:
+			_instruction_done = _player.position.x > 525.0
+		2:
+			_instruction_done = _player.position.x > 300.0
+	if _instruction_done:
+		_clock_text = "%.0f s" % Time.get_unix_time_from_system()
+		queue_redraw()
+
+
+# 出口只在玩家进入范围且竖直速度低于阈值时充能。
+func _update_exit() -> bool:
+	var offset: Vector2 = _player.position - TUTORIAL.EXIT
+	var inside := offset.x > 0.0 and offset.x < 100.0 and offset.y > -250.0 and offset.y < 35.0
+	if inside and _player.motion.y < 0.15:
+		_exit_ticks += 1
+	else:
+		_exit_ticks = maxi(0, _exit_ticks - 1)
+	if inside and _player.grounded:
+		var slow := maxf(0.0, (absf(offset.x - 50.0) - 25.0) / 25.0)
+		_player.motion *= slow
+		_player.motion.x += (50.0 - offset.x) * 0.0005 * (1000.0 / 60.0) ** 2
+	return _exit_ticks >= EXIT_TICKS
+
+
+func _update_camera() -> void:
+	var size := get_viewport_rect().size
+	var cursor := get_viewport().get_mouse_position()
+	var bounded_cursor := cursor.clamp(Vector2.ZERO, size)
+	var normalized := bounded_cursor / size - Vector2(0.5, 0.5)
+	var edge_distance := maxf(normalized.x * normalized.x, normalized.y * normalized.y)
+	_edge_zoom = lerpf(_edge_zoom, 1.0 + 4.0 * edge_distance * edge_distance, 0.04)
+	_camera.zoom = Vector2.ONE * (size.y / TUTORIAL.ZOOM_SCALE / _edge_zoom)
+	var aim_origin := _player.look_origin()
+	_camera.position = _camera.position.lerp(aim_origin + (bounded_cursor - size / 2.0) * 0.8, 0.07)
+	_camera.force_update_scroll()
+	var target := get_viewport().get_canvas_transform().affine_inverse() * cursor
+	_player.aim_angle = aim_origin.angle_to_point(target)
+
+
+func _resize() -> void:
+	if _room_index >= 0:
+		_camera.zoom = Vector2.ONE * (get_viewport_rect().size.y / TUTORIAL.ZOOM_SCALE / _edge_zoom)
+	queue_redraw()
+	_hud.queue_redraw()
+	_foreground.queue_redraw()
+
+
+func _draw() -> void:
+	if _room_index < 0:
+		return
+	draw_rect(_room.room, Color("#f2f2f2"))
+	draw_colored_polygon(_entrance_outline, Color("#cccccc"))
+	for rect: Rect2 in TUTORIAL.COMMON_TERRAIN:
+		draw_rect(rect, TERRAIN_COLOR)
+	for rect: Rect2 in _room.terrain:
+		draw_rect(rect, TERRAIN_COLOR)
+	if _room.has("base"):
+		draw_colored_polygon(PackedVector2Array(_room.base), TERRAIN_COLOR)
+	var world_hint: String = _room.hint
+	if _instruction_done:
+		world_hint = WALK_HINT if _room_index == 0 else ""
+	var baseline: Vector2 = _room.hint_position
+	var width := HUD_FONT.get_string_size(world_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+	draw_string(HUD_FONT, baseline - Vector2(width / 2.0, 0.0), world_hint,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color("#c8c8c8"))
+
+
+func _draw_foreground() -> void:
+	if _room_index < 0:
+		return
+	_foreground.draw_rect(_room.room, Color(0.0, 1.0, 1.0, 0.05))
+	if _room.has("shadow"):
+		_foreground.draw_rect(_room.shadow, Color(0.0, 0.0, 0.0, 0.2))
+	var progress := float(_exit_ticks) / EXIT_TICKS
+	_foreground.draw_colored_polygon(_exit_outline, Color(0.0, 0.70, 0.70, 0.2 + progress * 0.45))
+	_foreground.draw_polyline(_exit_outline, Color("#003333"), 2.0, true)
+
+
+func _arch(origin: Vector2, bottom: float, top_control: float) -> PackedVector2Array:
+	var left := origin + Vector2(0.0, -80.0)
+	var right := origin + Vector2(100.0, -80.0)
+	var points := PackedVector2Array([origin + Vector2(0.0, bottom)])
+	for index in range(25):
+		points.append(left.bezier_interpolate(origin + Vector2(0.0, -top_control),
+			origin + Vector2(100.0, -top_control), right, index / 24.0))
+	points.append(origin + Vector2(100.0, bottom))
+	return points
+
+
+func _draw_hud() -> void:
+	var size := get_viewport_rect().size
+	if _room_index < 0:
+		if _completed:
+			_hud.draw_string(HUD_FONT, Vector2(20, size.y - 20.0), "Movement training complete",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 19, TERRAIN_COLOR)
+		return
+	_draw_instruction(size)
+	if _is_paused:
+		_hud.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.32))
+		var label := "paused  ·  P to resume  ·  Esc for title"
+		var width := HUD_FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+		_hud.draw_string(HUD_FONT, size / 2.0 - Vector2(width / 2.0, 0.0), label,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color.WHITE)
+		return
+	var cursor := get_viewport().get_mouse_position()
+	_hud.draw_line(cursor - Vector2(10, 0), cursor + Vector2(10, 0), Color.BLACK, 2.0, true)
+	_hud.draw_line(cursor - Vector2(0, 10), cursor + Vector2(0, 10), Color.BLACK, 2.0, true)
+
+
+func _draw_instruction(size: Vector2) -> void:
+	var prompts := ["move ↔ with A and D", "press S to crouch", "hold down W longer to jump higher"]
+	var text: String = prompts[_room_index]
+	var extra := _instruction_done and _room_index == 0
+	var header := "supervised.learning"
+	var prefix_width := HUD_FONT.get_string_size(header, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+	var timestamp := "(%s):" % _clock_text
+	var header_width := prefix_width + HUD_FONT.get_string_size(timestamp,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	var text_width := HUD_FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+	var box_width := maxf(header_width, text_width)
+	if extra:
+		box_width = maxf(box_width, HUD_FONT.get_string_size(WALK_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x)
+	var baseline := Vector2(20, size.y - (46.0 if extra else 20.0))
+	_hud.draw_rect(Rect2(10.0, baseline.y - 47.0, box_width + 20.0, size.y - baseline.y + 37.0),
+		Color(1, 1, 1, 0.5))
+	_hud.draw_string(HUD_FONT, baseline - Vector2(0.0, 25.0), header,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#5511ff"))
+	_hud.draw_string(HUD_FONT, baseline + Vector2(prefix_width, -25.0), timestamp,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#777777"))
+	_hud.draw_string(HUD_FONT, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#555555"))
+	if _instruction_done:
+		_hud.draw_line(baseline - Vector2(0.0, 7.0), baseline + Vector2(text_width, -7.0),
+			Color("#555555"))
+	if extra:
+		_hud.draw_string(HUD_FONT, baseline + Vector2(0.0, 26.0), WALK_HINT,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#555555"))

@@ -8,6 +8,8 @@
 - **复刻基准版本**指 Polygon Relay 完成第一阶段验收时对应的 Git 提交、Windows 构建和验收记录。工作目录为 `F:\project\polygon-relay`，代码交付到 [GitHub 私有仓库](https://github.com/bruceblink/polygon-relay)。
 - **1∶1 复刻**要求原版可访问的内容、操作流程、规则和反馈都可在 Godot 版验证。项目名称使用 **Polygon Relay**。Godot 原生工程保持原版世界坐标和每秒 60 次的物理更新，通过可观察结果核验 Matter.js 与 Godot 的物理差异。
 
+验收优先核对游戏机制，以及机制之间的触发顺序和组合结果。固定物理步长用于核对跳跃、碰撞、冷却和关卡触发的时机。画面帧率以输入响应和画面反馈能稳定游玩为准。只有出现可重复且影响操作或反馈的问题时，才增加对应的性能测试和修正。
+
 ## 开发语言 · 类型化 GDScript
 
 第一阶段和第二阶段默认使用类型化 GDScript。Godot 标准版已能运行现有的移动和训练原型。新模块用明确的类型声明表达状态、接口和数据。验收先使用 Windows 构建，保留浏览器导出的选项。
@@ -18,7 +20,7 @@
 | 平台 | Godot 4.7 支持 Windows 和 Web 导出。Web 使用 Compatibility 渲染和 WebGL 2.0。 | Godot 4.7 支持 Windows 等桌面平台，官方导出暂不支持 Web。 |
 | 复刻与性能 | 适合接入场景、信号、输入和 2D 物理。可用编辑器内置分析器检查脚本耗时。 | 纯脚本计算通常更快，可使用 .NET 工具和库。频繁调用 Godot API 会产生跨语言调用开销。仍需校准 Matter.js 与 Godot 的碰撞行为。 |
 
-复刻性能以代表性场景测量。使用固定种子和输入记录高弹体密度、复杂关卡和自动驾驶场景的帧时间，检查耗时来自脚本、碰撞还是绘制。若优化算法和数据后，纯脚本计算仍持续超出帧时间目标，并且发布平台允许 .NET，再对同一模块做 C# 小范围对照。以整帧收益、行为一致性和导出结果决定是否采用。目前结论来自项目结构和 Godot 文档。
+如果高弹体密度、复杂关卡或自动驾驶影响操作或反馈，先用固定种子和输入复现，再检查耗时来自脚本、碰撞还是绘制。若优化算法和数据后，纯脚本计算仍是瓶颈，并且发布平台允许 .NET，再对同一模块做 C# 小范围对照。以整帧收益、行为一致性和导出结果决定是否采用。目前结论来自项目结构和 Godot 文档。
 
 平台和工具链以 Godot 4.7 文档为准。[脚本语言](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/scripting_languages.html) · [Web 导出](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_web.html) · [C# 工具链](https://docs.godotengine.org/en/4.7/tutorials/scripting/c_sharp/c_sharp_basics.html) · [性能说明](https://docs.godotengine.org/en/4.7/about/faq.html#which-programming-language-is-fastest)。
 
@@ -37,7 +39,11 @@
 
 ### 当前进度
 
-已有 Godot 工程和前三个训练关的实现草稿。已用固定输入通过三关、检查低顶、长短跳和落坑重试。Windows 窗口已验证训练菜单、进关和返回标题。1.1 仍待完成原版对照验收并提交推送。
+前三个训练关已可连续游玩。Godot 4.7.2 无界面回归验证了低顶阻挡、保持蹲姿、跳上平台、跨坑、落坑重试和连续过关。Windows 实际窗口验证了标题、选关、D 键切换 Walk 的提示、P 键暂停和 Esc 返回。
+
+平地对照在相同的 60 步每秒条件下运行原版 Matter.js、玩家控制和落地处理。按跳跃键 3 步及持续按住时，原版最高点分别比起跳点高 138.25 和 392.33 个世界单位，Godot 版为 138.2 和 392.3。按右键 60 步时，原版移动 421.63，Godot 版移动 432.22。匀速后松开 30 步时，原版继续移动 56.99，Godot 版继续移动 56.11。原版采样在当步积分后更新下一步的控制力，需在后续同步输入轨迹时校准剩余差值。
+
+第一阶段仍需核对原版浏览器窗口中的镜头轨迹和教程画面，补齐出口镜面反馈、近台阶空中辅助和原版暂停界面。当前交付记录只覆盖已验证的基础移动规则和训练流程。
 
 ### 验证和冻结
 
@@ -60,8 +66,11 @@
 ```powershell
 godot --headless --path . --editor --import
 godot --headless --path . --quit-after 3
+godot --headless --path . --fixed-fps 60 --script res://tests/movement_training.gd
 godot --path .
 git diff --check
 ```
+
+实机调试每次只保留一个最新的 Polygon Relay 实例。启动新实例前关闭上一实例，再用新实例验收。
 
 每完成一个可独立验收的功能点，先验证并检查暂存范围，再创建一次独立提交。将该提交推送到私有仓库的当前分支并核对远端提交后，进入下一功能点。回退时使用对应的提交撤销变更。游戏运行文件和说明沿用项目根目录的 GPLv3 许可证。
