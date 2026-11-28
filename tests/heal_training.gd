@@ -3,6 +3,10 @@ extends SceneTree
 const GAME := preload("res://main.gd")
 const SCENE := preload("res://main.tscn")
 const HEAL := 7
+const START_HEALTH := 0.239693192713327
+const FIRST_HEALTH := 0.377388893678309
+const SECOND_HEALTH := 0.759876951914370
+const REMAINDER_RADIUS := 20.1687388417026
 
 var _game: GAME
 
@@ -17,8 +21,8 @@ func _run() -> void:
 	root.add_child(_game)
 	_game._title.training_requested.emit(HEAL)
 	var lesson := _game._field_training
-	if not _expect(lesson.player_health == 0.25 and lesson.door.position.y == -80.0 and lesson.heal_orbs.size() == 3,
-		"Heal starts at 25% health with a closed exit door and three orbs"):
+	if not _expect(is_equal_approx(lesson.player_health, START_HEALTH) and lesson.door.position.y == -80.0
+		and lesson.heal_orbs.size() == 3, "Heal starts at the original scaled health with a closed door and three orbs"):
 		return
 	for index in 3:
 		var orb := lesson.heal_orbs[index]
@@ -33,7 +37,7 @@ func _run() -> void:
 		await physics_frame
 	Input.action_release(&"walk_right")
 	await _ticks(20)
-	if not _expect(_game._player.position.x >= 870.0 and lesson.player_health == 0.25 and lesson.heal_orbs.size() == 3,
+	if not _expect(_game._player.position.x >= 870.0 and is_equal_approx(lesson.player_health, START_HEALTH) and lesson.heal_orbs.size() == 3,
 		"Walking into a heal orb with inactive field does not collect it"):
 		return
 
@@ -43,7 +47,7 @@ func _run() -> void:
 		if lesson.heal_orbs.size() < 3:
 			break
 	Input.action_release(&"field")
-	if not _expect(is_equal_approx(lesson.player_health, 0.25 + (15.0 / 40.0) ** 2)
+	if not _expect(is_equal_approx(lesson.player_health, FIRST_HEALTH)
 		and lesson.door.position.y == -80.0 and _game._field_instruction == 0,
 		"The nearby first orb heals by its squared radius ratio and leaves the door closed"):
 		return
@@ -68,7 +72,7 @@ func _run() -> void:
 		if lesson.heal_orbs.size() < 2:
 			break
 		await _aim_at(lesson.heal_orbs[0].position)
-	if not _expect(lesson.heal_orbs.size() == 1 and lesson.player_health == 0.78125
+	if not _expect(lesson.heal_orbs.size() == 1 and is_equal_approx(lesson.player_health, SECOND_HEALTH)
 		and lesson.door.position.y == -80.0, "The field attracts and collects a distant orb, but partial health cannot open the door"):
 		return
 	Input.action_press(&"walk_right")
@@ -79,7 +83,7 @@ func _run() -> void:
 	Input.action_release(&"walk_right")
 	Input.action_release(&"field")
 	if not _expect(lesson.player_health == 1.0 and _game._field_instruction == 1
-		and lesson.heal_orbs.size() == 1 and is_equal_approx(lesson.heal_orbs[0].radius, 21.875),
+		and lesson.heal_orbs.size() == 1 and is_equal_approx(lesson.heal_orbs[0].radius, REMAINDER_RADIUS),
 		"Full health completes the hint and the original excess-healing rule spawns a remaining orb"):
 		return
 	await _ticks(65)

@@ -11,6 +11,8 @@ const BUTTON_WIDTH := 126.0
 const DOOR_TRAVEL := 185.0
 const DOOR_STEP := 3.0
 const BUTTON_TOP := -8.588235
+const TRAINING_HEAL_SCALE := 1.0 / 1.043
+const HEAL_RADIUS_SCALE := TRAINING_HEAL_SCALE ** 0.25
 
 var field := FIELD.new()
 var block: BLOCK
@@ -79,7 +81,7 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		])
 		block = _spawn_block(spawn.get_center(), _block_shape)
 	if _uses_heal:
-		player_health = 0.25
+		player_health = 0.25 * TRAINING_HEAL_SCALE
 		for entry: Vector3 in room.heal_orbs:
 			_spawn_heal(Vector2(entry.x, entry.y), entry.z)
 	for entry: Vector3 in room.get("enemies", []):
@@ -183,7 +185,7 @@ func finish_weapon_choice(gun: StringName) -> void:
 	field.drop_on_fire(_player)
 
 
-# 教学使用默认治疗倍率。每步至多收取一颗，溢出超过 20% 时生成一颗剩余治疗球。
+# 教学难度固定为 1。每步至多收取一颗，溢出超过 20% 时生成一颗剩余治疗球。
 func _update_heal(player: PLAYER) -> void:
 	_heal_flash = maxi(0, _heal_flash - 2)
 	_heal_display = maxi(0, _heal_display - 1)
@@ -200,7 +202,7 @@ func _update_heal(player: PLAYER) -> void:
 		if distance_squared >= 5000.0 or 1.0 - player_health <= 0.01:
 			continue
 		var previous := player_health
-		var total := previous + (orb.radius / 40.0) ** 2
+		var total := previous + (orb.radius / (40.0 * HEAL_RADIUS_SCALE)) ** 2 * TRAINING_HEAL_SCALE
 		player_health = minf(1.0, total)
 		player.motion += orb.linear_velocity / PLAYER.TICK_RATE * (4.0 * orb.mass / 5.0)
 		_heal_amount = ceili(100.0 * (player_health - previous))
@@ -212,7 +214,7 @@ func _update_heal(player: PLAYER) -> void:
 		orb.queue_free()
 		if total > 1.2:
 			var launch := Vector2(randf_range(-7.5, 7.5), randf_range(-12.0, -3.0)) * PLAYER.TICK_RATE
-			_spawn_heal(at, minf(1.0, total - 1.0) * 40.0, launch)
+			_spawn_heal(at, minf(1.0, total - 1.0) * 40.0 * HEAL_RADIUS_SCALE, launch)
 		break
 
 
