@@ -8,6 +8,20 @@
 - **复刻基准版本**指 Polygon Relay 完成第一阶段验收时对应的 Git 提交、Windows 构建和验收记录。工作目录为 `F:\project\polygon-relay`，代码交付到 [GitHub 私有仓库](https://github.com/bruceblink/polygon-relay)。
 - **1∶1 复刻**要求原版可访问的内容、操作流程、规则和反馈都可在 Godot 版验证。项目名称使用 **Polygon Relay**。Godot 原生工程保持原版世界坐标和每秒 60 次的物理更新，通过可观察结果核验 Matter.js 与 Godot 的物理差异。
 
+## 开发语言 · 类型化 GDScript
+
+第一阶段和第二阶段默认使用类型化 GDScript。Godot 标准版已能运行现有的移动和训练原型。新模块用明确的类型声明表达状态、接口和数据。验收先使用 Windows 构建，保留浏览器导出的选项。
+
+| 评估项 | GDScript | C# |
+| --- | --- | --- |
+| 编辑和构建 | 使用 Godot 标准版，可直接编辑和运行现有脚本。 | 需要 Godot .NET 版和 .NET SDK。若作为主语言，需要迁移已有脚本。 |
+| 平台 | Godot 4.7 支持 Windows 和 Web 导出。Web 使用 Compatibility 渲染和 WebGL 2.0。 | Godot 4.7 支持 Windows 等桌面平台，官方导出暂不支持 Web。 |
+| 复刻与性能 | 适合接入场景、信号、输入和 2D 物理。可用编辑器内置分析器检查脚本耗时。 | 纯脚本计算通常更快，可使用 .NET 工具和库。频繁调用 Godot API 会产生跨语言调用开销。仍需校准 Matter.js 与 Godot 的碰撞行为。 |
+
+复刻性能以代表性场景测量。使用固定种子和输入记录高弹体密度、复杂关卡和自动驾驶场景的帧时间，检查耗时来自脚本、碰撞还是绘制。若优化算法和数据后，纯脚本计算仍持续超出帧时间目标，并且发布平台允许 .NET，再对同一模块做 C# 小范围对照。以整帧收益、行为一致性和导出结果决定是否采用。目前结论来自项目结构和 Godot 文档。
+
+平台和工具链以 Godot 4.7 文档为准。[脚本语言](https://docs.godotengine.org/en/4.7/getting_started/step_by_step/scripting_languages.html) · [Web 导出](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_web.html) · [C# 工具链](https://docs.godotengine.org/en/4.7/tutorials/scripting/c_sharp/c_sharp_basics.html) · [性能说明](https://docs.godotengine.org/en/4.7/about/faq.html#which-programming-language-is-fastest)。
+
 ## 第一阶段 · 1∶1 复刻
 
 | 顺序 | 交付范围 | 验收条件 |
