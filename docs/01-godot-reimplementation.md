@@ -67,10 +67,10 @@
 godot --headless --path . --editor --import
 godot --headless --path . --quit-after 3
 godot --headless --path . --fixed-fps 60 --script res://tests/movement_training.gd
-godot --path .
+godot --path . --windowed
 git diff --check
 ```
 
-实机调试每次只保留一个最新的 Polygon Relay 实例。启动新实例前关闭上一实例，再用新实例验收。
+实机调试每次只保留一个最新的 Polygon Relay 实例。启动前关闭上一实例。Godot 项目默认以窗口模式运行，命令行调试显式传入 `--windowed`。只有验收全屏功能时，才在游戏中按 O 切换。
 
 每完成一个可独立验收的功能点，先验证并检查暂存范围，再创建一次独立提交。将该提交推送到私有仓库的当前分支并核对远端提交后，进入下一功能点。回退时使用对应的提交撤销变更。游戏运行文件和说明沿用项目根目录的 GPLv3 许可证。

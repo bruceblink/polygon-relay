@@ -6,6 +6,8 @@
 
 用 Godot 4.7.2 打开根目录的 `project.godot`，按 F5 启动项目。在标题页点击 **training**，可以选择 **Walk**、**Crouch** 或 **Jump**。在标题页按 Enter 可从 Walk 开始。
 
+调试默认以窗口模式启动。独立窗口验收使用 `godot --path . --windowed`。
+
 | 操作 | 默认按键 |
 | --- | --- |
 | 左右移动 | A / D 或左 / 右方向键 |
