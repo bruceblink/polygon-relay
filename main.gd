@@ -338,6 +338,8 @@ func _advance_field_instruction(pressed: bool) -> void:
 				next = 1
 			elif _field_instruction == 1 and _field_training.enemies.is_empty():
 				next = 2
+		"clear_with_gun":
+			next = int(_field_training.enemies.is_empty())
 		_:
 			var field := _field_training.field
 			match _field_instruction:
@@ -534,6 +536,8 @@ func _field_hints() -> Array:
 			return FIRE_HINTS
 		"nail_gun":
 			return NAIL_GUN_HINTS
+		"clear_with_gun":
+			return ["use your %s to clear the room of mobs" % _field_training.weapons.gun]
 		_:
 			return HOLD_HINTS
 

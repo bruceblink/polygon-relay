@@ -19,6 +19,7 @@ var _damage_scale := 1.0
 var body_color := Color("#9ccdc6")
 var contact_damage_scale := 0.35 * 0.5
 var _seen_distance_squared := 2000000.0
+var _uses_vision_cone := true
 
 
 func setup(at: Vector2, size: float, levels_cleared: int) -> void:
@@ -135,7 +136,7 @@ func hit_by_projectile(damage: float, player_position: Vector2) -> bool:
 
 
 func _check_vision(player_position: Vector2, offset: Vector2) -> void:
-	if _recall == 0 and Vector2.from_angle(rotation).dot(offset.normalized()) <= _look_range:
+	if _uses_vision_cone and _recall == 0 and Vector2.from_angle(rotation).dot(offset.normalized()) <= _look_range:
 		return
 	var ray := PhysicsRayQueryParameters2D.create(global_position,
 		player_position + Vector2(0.0, randf_range(-55.0, 55.0)), 1)
@@ -156,7 +157,7 @@ func _draw() -> void:
 		draw_rect(bar, Color(0.0, 0.0, 0.0, 0.3))
 		bar.size.x *= maxf(0.0, health)
 		draw_rect(bar, Color(1.0, 0.0, 0.0, 0.7))
-	else:
+	elif _uses_vision_cone:
 		var cone := PackedVector2Array()
 		var half_angle := PI * _look_range
 		for index in 17:
