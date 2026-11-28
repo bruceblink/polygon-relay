@@ -4,7 +4,7 @@
 
 ## 运行
 
-用 Godot 4.7.2 打开根目录的 `project.godot`，按 F5 启动项目。在标题页点击 **training**，可以从已实现的六个训练关中选择一关。按 Enter 可从 Walk 开始。
+用 Godot 4.7.2 打开根目录的 `project.godot`，按 F5 启动项目。在标题页点击 **training**，可以从已实现的七个训练关中选择一关。按 Enter 可从 Walk 开始。
 
 调试默认以窗口模式启动。独立窗口验收使用 `godot --path . --windowed`。
 
@@ -18,7 +18,7 @@
 | 全屏切换 | O |
 | 返回标题页 | Esc |
 
-前六个训练关可连续游玩。Hold 教玩家用力场拾取和搬运方块，用方块压下按钮。Throw 教玩家用蓄力投掷和轨迹提示，将方块投到高台按钮。ThrowAt 需要用方块击败两只敌人后开门。其余训练和正式开局见[重制计划](docs/01-godot-reimplementation.md)。
+前七个训练关可连续游玩。Hold 教玩家用力场拾取和搬运方块，用方块压下按钮。Throw 教玩家用蓄力投掷和轨迹提示，将方块投到高台按钮。ThrowAt 需要用方块击败两只敌人后开门。Deflect 教玩家用力场挡住落弹并穿过通道。其余训练和正式开局见[重制计划](docs/01-godot-reimplementation.md)。
 
 ## 来源与许可证
 

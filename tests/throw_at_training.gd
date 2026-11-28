@@ -57,7 +57,7 @@ func _run() -> void:
 			break
 		await physics_frame
 	Input.action_release(&"walk_right")
-	if not _expect(_game._room_index == -1 and _game._completed, "The player walks through the door and completes ThrowAt"):
+	if not _expect(_game._room_index == 6, "The player walks through the door and starts Deflect"):
 		return
 	if not await _check_slow_contact():
 		return

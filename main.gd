@@ -4,6 +4,7 @@ const PLAYER := preload("res://player.gd")
 const TITLE := preload("res://title.gd")
 const TUTORIAL := preload("res://tutorial.gd")
 const FIELD_TRAINING := preload("res://field_training.gd")
+const DEFLECT_TRAINING := preload("res://deflect_training.gd")
 const HUD_FONT := preload("res://ui/monospace.tres")
 const WORLD_COLOR := Color("#e1e1e1")
 const TERRAIN_COLOR := Color("#444444")
@@ -20,6 +21,7 @@ const THROW_HINTS := [
 	"throw the block onto the button",
 ]
 const THROW_AT_HINTS := ["throw the block at the mobs to open the door"]
+const DEFLECT_HINTS := ["use your field to deflect the mobs"]
 
 var _player := PLAYER.new()
 var _camera := Camera2D.new()
@@ -28,6 +30,7 @@ var _hud := Node2D.new()
 var _foreground := Node2D.new()
 var _terrain: StaticBody2D
 var _field_training: FIELD_TRAINING
+var _deflect_training: DEFLECT_TRAINING
 var _room: Dictionary
 var _room_index := -1
 var _instruction_done := false
@@ -99,7 +102,7 @@ func _input(event: InputEvent) -> void:
 			_jump_queued = true
 		elif not _instruction_done and event.is_action_pressed(&"walk_right"):
 			_update_instruction(true)
-		if is_instance_valid(_field_training) and event.is_action_pressed(&"field"):
+		if _room.has("field_lesson") and event.is_action_pressed(&"field"):
 			_field_queued = true
 	if event.is_action_pressed(&"fullscreen"):
 		var is_fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -153,11 +156,15 @@ func _load_room(index: int, advancing: bool = false) -> void:
 		var base := CollisionPolygon2D.new()
 		base.polygon = PackedVector2Array(_room.base)
 		_terrain.add_child(base)
+	var spawn: Vector2 = _room.spawn
 	if _room.has("field_puzzle"):
 		_field_training = FIELD_TRAINING.new()
 		add_child(_field_training)
 		_field_training.setup(_room, _terrain, _player, int(advancing))
-	var spawn: Vector2 = _room.spawn
+	elif _room.has("projectile_lane"):
+		_deflect_training = DEFLECT_TRAINING.new()
+		add_child(_deflect_training)
+		_deflect_training.setup(spawn, _player)
 	_entrance_outline = _arch(spawn + Vector2(-50.0, 20.0), 30.0, 170.0)
 	_exit_outline = _arch(TUTORIAL.EXIT, 20.0, 170.6667)
 	_player.respawn(spawn)
@@ -166,6 +173,8 @@ func _load_room(index: int, advancing: bool = false) -> void:
 	_camera.force_update_scroll()
 	if is_instance_valid(_field_training):
 		_field_training.field.position_meter(_player.look_origin())
+	elif is_instance_valid(_deflect_training):
+		_deflect_training.field.position_meter(_player.look_origin())
 	_title.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	RenderingServer.set_default_clear_color(WORLD_COLOR)
@@ -178,6 +187,11 @@ func _close_terrain() -> void:
 		remove_child(_field_training)
 		_field_training.queue_free()
 		_field_training = null
+	if is_instance_valid(_deflect_training):
+		_deflect_training.field.reset(_player)
+		remove_child(_deflect_training)
+		_deflect_training.queue_free()
+		_deflect_training = null
 	if is_instance_valid(_terrain):
 		remove_child(_terrain)
 		_terrain.queue_free()
@@ -207,10 +221,13 @@ func _physics_process(_delta: float) -> void:
 	if not _instruction_done:
 		_update_instruction(right)
 	_update_camera()
-	if is_instance_valid(_field_training):
+	if _room.has("field_lesson"):
 		var field_pressed := Input.is_action_pressed(&"field") or _field_queued
 		_field_queued = false
-		_field_training.advance(_player, field_pressed)
+		if is_instance_valid(_field_training):
+			_field_training.advance(_player, field_pressed)
+		else:
+			_deflect_training.advance(_player, field_pressed)
 		_advance_field_instruction(field_pressed)
 	if _update_exit():
 		if _room_index + 1 == TUTORIAL.ROOMS.size():
@@ -244,25 +261,23 @@ func _update_instruction(right: bool) -> void:
 func _advance_field_instruction(pressed: bool) -> void:
 	var next := _field_instruction
 	var lesson: String = _room.field_lesson
-	var field := _field_training.field
-	match _field_instruction:
-		0:
-			var completed := false
-			match lesson:
-				"throw":
-					completed = field.holding
-				"throw_at":
-					completed = _field_training.enemies.is_empty()
-				_:
-					completed = pressed
-			if completed:
-				next = 1
-		1:
-			if lesson != "throw_at" and (field.charge > 2.0 if lesson == "throw" else field.holding):
-				next = 2
-		2:
-			if _field_training.block_completes_instruction():
-				next = 3
+	match lesson:
+		"deflect":
+			next = 1 if _player.position.x > 1350.0 else next
+		"throw_at":
+			next = int(_field_training.enemies.is_empty())
+		_:
+			var field := _field_training.field
+			match _field_instruction:
+				0:
+					if field.holding if lesson == "throw" else pressed:
+						next = 1
+				1:
+					if field.charge > 2.0 if lesson == "throw" else field.holding:
+						next = 2
+				2:
+					if _field_training.block_completes_instruction():
+						next = 3
 	if next != _field_instruction:
 		_field_instruction = next
 		_clock_text = "%.0f s" % Time.get_unix_time_from_system()
@@ -321,7 +336,7 @@ func _draw() -> void:
 	if _room.has("base"):
 		draw_colored_polygon(PackedVector2Array(_room.base), TERRAIN_COLOR)
 	var world_hint: String
-	if is_instance_valid(_field_training):
+	if _room.has("field_lesson"):
 		var hints := _field_hints()
 		world_hint = hints[_field_instruction] if _field_instruction < hints.size() else ""
 	elif _instruction_done:
@@ -338,6 +353,8 @@ func _draw_foreground() -> void:
 	if _room_index < 0:
 		return
 	_foreground.draw_rect(_room.room, Color(0.0, 1.0, 1.0, 0.05))
+	if _room.has("projectile_lane"):
+		_foreground.draw_rect(_room.projectile_lane, Color(1.0, 0.0, 1.0, 0.013))
 	if _room.has("shadow"):
 		_foreground.draw_rect(_room.shadow, Color(0.0, 0.0, 0.0, 0.2))
 	var progress := float(_exit_ticks) / EXIT_TICKS
@@ -379,7 +396,7 @@ func _draw_hud() -> void:
 func _draw_instruction(size: Vector2) -> void:
 	var lines: Array[String]
 	var crossed := 0
-	if is_instance_valid(_field_training):
+	if _room.has("field_lesson"):
 		var hints := _field_hints()
 		crossed = _field_instruction
 		for index in mini(_field_instruction + 1, hints.size()):
@@ -421,5 +438,7 @@ func _field_hints() -> Array:
 			return THROW_HINTS
 		"throw_at":
 			return THROW_AT_HINTS
+		"deflect":
+			return DEFLECT_HINTS
 		_:
 			return HOLD_HINTS

@@ -84,6 +84,18 @@ const ROOMS := [
 		"enemies": [Vector3(425, -350, 35), Vector3(800, -350, 44)],
 		"terrain": FIELD_ROOM_TERRAIN + [Rect2(1600, -600, 425, 250)],
 	},
+	{
+		"title": "Deflect", "spawn": Vector2(60, -50),
+		"room": Rect2(1600, -400, 400, 400), "hint_position": Vector2(950, 100),
+		"field_lesson": "deflect", "projectile_lane": Rect2(650, -2800, 600, 2800),
+		"terrain": [
+			Rect2(10, -10, 100, 20), Rect2(-250, 0, 3000, 1800),
+			Rect2(-250, -2800, 900, 2200), Rect2(1250, -2800, 1275, 2200),
+			Rect2(1600, -400, 50, 225),
+		],
+		"base": [Vector2(650, -26.190476), Vector2(1250, -26.190476),
+			Vector2(1350, 23.809524), Vector2(550, 23.809524)],
+	},
 ]
 
 const COMMON_TERRAIN := [

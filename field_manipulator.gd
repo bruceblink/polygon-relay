@@ -3,6 +3,7 @@ extends Node2D
 const PLAYER := preload("res://player.gd")
 const BLOCK := preload("res://field_block.gd")
 const STARTER := preload("res://starter_enemy.gd")
+const PROJECTILE := preload("res://sniper_projectile.gd")
 const TICKS_PER_SECOND := PLAYER.TICK_RATE
 const HALF_ARC := PI * 0.2
 const FIELD_RANGE := 155.0
@@ -35,7 +36,7 @@ func position_meter(origin: Vector2) -> void:
 
 # 方块被搬运时随玩家位置更新。释放后由 Godot 物理处理重力和碰撞。
 func advance(origin: Vector2, aim_angle: float, pressed: bool, blocks: Array[BLOCK],
-	enemies: Array[STARTER], player: PLAYER) -> void:
+	enemies: Array[STARTER], player: PLAYER, projectiles: Array[PROJECTILE] = []) -> void:
 	_origin = origin
 	_aim = Vector2.from_angle(aim_angle)
 	_cooldown = maxi(_cooldown - 1, 0)
@@ -49,6 +50,8 @@ func advance(origin: Vector2, aim_angle: float, pressed: bool, blocks: Array[BLO
 		target = _select_block(blocks)
 		if energy > MIN_DEFLECT_ENERGY:
 			_deflect_enemies(enemies, player)
+		if energy > MIN_DEFLECT_ENERGY:
+			_deflect_projectiles(projectiles, player)
 	elif target != null and _cooldown == 0:
 		_pick_up(player)
 	else:
@@ -96,19 +99,13 @@ func _clear_path(point: Vector2) -> bool:
 
 func _deflect_enemies(enemies: Array[STARTER], player: PLAYER) -> void:
 	for enemy in enemies:
-		var offset := enemy.position - _origin
-		if offset.length() - enemy.radius >= FIELD_RANGE or _aim.dot(offset.normalized()) <= cos(HALF_ARC) \
-			or not _clear_path(enemy.position):
+		if not _can_deflect(enemy.position, enemy.radius):
 			continue
 		enemy.notice(player.position)
 		var toward_player := enemy.position.direction_to(player.position)
 		var relative := player.motion - enemy.linear_velocity / TICKS_PER_SECOND
 		var mass_root := sqrt(enemy.mass)
-		energy -= 0.025 + mass_root * relative.length() * 0.002
-		_cooldown = 11
-		if energy < MIN_DEFLECT_ENERGY:
-			energy = 0.0
-			_cooldown = 61
+		_spend_deflect_energy(mass_root, relative.length())
 		var speed := 15.0 / mass_root
 		var needed := speed - relative.dot(toward_player)
 		if needed > 0.0:
@@ -116,6 +113,36 @@ func _deflect_enemies(enemies: Array[STARTER], player: PLAYER) -> void:
 			player.motion += toward_player * minf(1.0, needed / speed) * mass_root * (0.4 if player.crouched else 4.0)
 		if energy <= MIN_DEFLECT_ENERGY:
 			break
+
+
+func _deflect_projectiles(projectiles: Array[PROJECTILE], player: PLAYER) -> void:
+	for projectile in projectiles:
+		if projectile.deflected or not _can_deflect(projectile.position, PROJECTILE.RADIUS):
+			continue
+		var toward_player := projectile.position.direction_to(player.position)
+		var relative := player.motion - projectile.linear_velocity / TICKS_PER_SECOND
+		_spend_deflect_energy(sqrt(projectile.mass), relative.length())
+		var recoil_mass := sqrt(maxf(0.15, projectile.mass))
+		var speed := 15.0 / recoil_mass
+		var recoil := clampf(1.0 - relative.dot(toward_player) / speed, 0.0, 1.0)
+		player.motion += toward_player * recoil * recoil_mass * (0.4 if player.crouched else 4.0)
+		projectile.reflect()
+		if energy <= MIN_DEFLECT_ENERGY:
+			break
+
+
+func _can_deflect(point: Vector2, radius: float) -> bool:
+	var offset := point - _origin
+	return offset.length() - radius < FIELD_RANGE and _aim.dot(offset.normalized()) > cos(HALF_ARC) \
+		and _clear_path(point)
+
+
+func _spend_deflect_energy(mass_root: float, relative_speed: float) -> void:
+	energy -= 0.025 + mass_root * relative_speed * 0.002
+	_cooldown = 11
+	if energy < MIN_DEFLECT_ENERGY:
+		energy = 0.0
+		_cooldown = 61
 
 
 func _pick_up(player: PLAYER) -> void:

@@ -49,7 +49,9 @@
 
 第五关 `throw` 已按原版加入高台按钮、屋顶开口和分步教学。自动测试确认 Hold 出口会进入 Throw，并用输入完成拾取、蓄力超过 2 时触发提示、投到高台按钮、开门和过关。Windows 窗口确认可从训练菜单直接进入，并显示高台按钮和初始提示。预览使用原版 30 步抛物线公式，待补浏览器与 Godot 的逐步轨迹对照。
 
-第六关 `throwAt` 已接入两只 Starter、可投掷残骸和清敌开门。自动测试核验 Throw 出口进入本关、低速撞击只推开敌人、两次高速投掷分别击败敌人、门只在清敌后上移，以及最后出门。Windows 窗口验证了选关和关卡开场。原版的随机掉落、搬运方块时与敌人的接触偏转、两端物理接触时序的逐步比对待补。下一关是 `deflect`。
+第六关 `throwAt` 已接入两只 Starter、可投掷残骸和清敌开门。自动测试核验 Throw 出口进入本关、低速撞击只推开敌人、两次高速投掷分别击败敌人、门只在清敌后上移，以及最后出门。Windows 窗口验证了选关和关卡开场。原版的随机掉落、搬运方块时与敌人的接触偏转、两端物理接触时序的逐步比对待补。
+
+第七关 `deflect` 已接入落弹通道。对照原版 `js/level2.js` 的地形、32 发预置落弹、每 5 步补充一发和受击重试，以及 `js/player.js` 的方向判定、能量消耗和反向发射。无界面测试核验生成、瞄准偏转、反射方块过期、受击回起点并回满能量、提示触发和出口。Windows 窗口核验选关、落弹画面和暂停。两端的随机弹道、受击和碰撞反馈待逐步比对。下一关是 `heal`。
 
 ### 验证和冻结
 
@@ -75,6 +77,7 @@ godot --headless --path . --quit-after 3
 godot --headless --path . --fixed-fps 60 --script res://tests/movement_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/field_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/throw_at_training.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/deflect_training.gd
 godot --path . --windowed
 git diff --check
 ```
