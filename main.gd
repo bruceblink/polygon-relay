@@ -182,8 +182,8 @@ func _load_room(index: int, advancing: bool = false) -> void:
 
 	_terrain = StaticBody2D.new()
 	add_child(_terrain)
-	for rect: Rect2 in TUTORIAL.COMMON_TERRAIN:
-		_add_terrain_rectangle(rect)
+	_add_terrain_rectangle(TUTORIAL.LEFT_WALL)
+	_add_terrain_rectangle(_room.get("right_wall", TUTORIAL.RIGHT_WALL))
 	if not _room.get("open_exit_roof", false):
 		_add_terrain_rectangle(TUTORIAL.EXIT_ROOF)
 	for rect: Rect2 in _room.terrain:
@@ -340,6 +340,9 @@ func _advance_field_instruction(pressed: bool) -> void:
 				next = 2
 		"clear_with_gun":
 			next = int(_field_training.enemies.is_empty())
+		"missile":
+			if _field_training.button_pressed:
+				next = 1
 		_:
 			var field := _field_training.field
 			match _field_instruction:
@@ -402,8 +405,8 @@ func _draw() -> void:
 		return
 	draw_rect(_room.room, Color("#f2f2f2"))
 	draw_colored_polygon(_entrance_outline, Color("#cccccc"))
-	for rect: Rect2 in TUTORIAL.COMMON_TERRAIN:
-		draw_rect(rect, TERRAIN_COLOR)
+	draw_rect(TUTORIAL.LEFT_WALL, TERRAIN_COLOR)
+	draw_rect(_room.get("right_wall", TUTORIAL.RIGHT_WALL), TERRAIN_COLOR)
 	if not _room.get("open_exit_roof", false):
 		draw_rect(TUTORIAL.EXIT_ROOF, TERRAIN_COLOR)
 	for rect: Rect2 in _room.terrain:
@@ -436,6 +439,8 @@ func _draw_foreground() -> void:
 		_foreground.draw_rect(_room.projectile_lane, Color(1.0, 0.0, 1.0, 0.013))
 	if _room.has("ammo_tunnel"):
 		_foreground.draw_rect(_room.ammo_tunnel, Color(0.0, 0.0, 0.0, 0.4))
+	if _room.has("missile_tunnel"):
+		_foreground.draw_rect(_room.missile_tunnel, Color(0.0, 0.0, 0.0, 0.4))
 	if _room.has("shadow"):
 		_foreground.draw_rect(_room.shadow, Color(0.0, 0.0, 0.0, 0.2))
 	var progress := float(_exit_ticks) / EXIT_TICKS
@@ -538,6 +543,8 @@ func _field_hints() -> Array:
 			return NAIL_GUN_HINTS
 		"clear_with_gun":
 			return [_room.get("hint", "use your %s to clear the room of mobs" % _field_training.weapons.gun)]
+		"missile":
+			return [_room.hint]
 		_:
 			return HOLD_HINTS
 

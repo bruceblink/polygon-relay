@@ -103,7 +103,8 @@ func _run() -> void:
 			break
 		await physics_frame
 	Input.action_release(&"walk_right")
-	if not _expect(_game._room_index == -1 and _game._completed, "The player charges the exit after clearing MatterWave"):
+	if not _expect(_game._room_index == LESSON + 1 and _game._field_training.weapons.gun == &"missiles",
+		"The player reaches the MatterWave exit and enters Missile"):
 		return
 	print("MatterWave passed: seven Springers, automatic fire, material slowdown, bending, wall penetration, unlimited ammo, door and exit.")
 	quit()

@@ -42,6 +42,7 @@ var _pressed := false
 var _uses_button := false
 var _uses_heal := false
 var _has_replacement_block := false
+var _ammo_requires_empty_room := false
 var _ammo_positions: Array[Vector2] = []
 var _recent_weapon_choices: Array[StringName] = []
 var _player: PLAYER
@@ -122,6 +123,7 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		player_health = incoming_health
 		weapons = WEAPONS.new()
 		weapons.enemy_impact.connect(_show_impact)
+		weapons.missile_blast.connect(_on_missile_blast)
 		add_child(weapons)
 		weapons.wave_terrain = _terrain_polygons(terrain)
 		_ammo_positions.assign(room.get("ammo_positions", [Vector2(1300.0, -2000.0)]))
@@ -132,6 +134,7 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 				for entry: Vector3 in room.get("medical_supply", []):
 					_spawn_heal(Vector2(entry.x, entry.y), entry.z)
 		else:
+			_ammo_requires_empty_room = true
 			_spawn_weapon_orb(room.weapon_orb)
 	add_child(field)
 
@@ -161,6 +164,7 @@ func advance(player: PLAYER, pressed: bool, shoot: bool = false) -> void:
 		if weapon_choices.is_empty() and weapons.advance(player, shoot, pressed):
 			field.drop_on_fire(player)
 		weapons.advance_waves(player, shoot or field.holding, enemies, _blocks)
+		weapons.advance_missiles(player, enemies)
 	_update_player_contact(player)
 	for index in range(_impacts.size() - 1, -1, -1):
 		_impacts[index].w -= 1.0
@@ -198,7 +202,7 @@ func _spawn_weapon_orb(at: Vector2) -> void:
 
 func _update_ammo_orbs(player: PLAYER) -> void:
 	if ammo_orbs.is_empty() and weapons.gun != &"" and weapons.ammo == 0 \
-		and (not _uses_button or (heal_orbs.is_empty() and weapon_orb == null)):
+		and (not _ammo_requires_empty_room or (heal_orbs.is_empty() and weapon_orb == null)):
 		for at in _ammo_positions:
 			var orb := HEAL_ORB.new()
 			orb.setup(at, 17.0)
@@ -328,6 +332,33 @@ func _spawn_block(center: Vector2, points: PackedVector2Array) -> BLOCK:
 
 func _show_impact(at: Vector2, damage: float) -> void:
 	_impacts.append(Vector4(at.x, at.y, log(damage + 1.1) * 40.0 + 3.0, 8.0))
+
+
+# 爆炸在训练关里推动残骸与补给，也会影响距离过近的玩家。
+func _on_missile_blast(at: Vector2, radius: float, damaging: bool) -> void:
+	var strength := sqrt(radius * 0.019) * 1000.0 ** 2 / PLAYER.TICK_RATE
+	var reach := 100.0 + radius * 2.0
+	for block_body in _blocks:
+		_push_from_blast(block_body, at, radius, reach, strength, 0.022, 0.011)
+	for orb in ammo_orbs:
+		_push_from_blast(orb, at, radius, reach, strength, 0.013, 0.007)
+	for orb in heal_orbs:
+		_push_from_blast(orb, at, radius, reach, strength, 0.013, 0.007)
+	if is_instance_valid(weapon_orb):
+		_push_from_blast(weapon_orb, at, radius, reach, strength, 0.013, 0.007)
+	var distance := at.distance_to(_player.position)
+	if _hurt_cooldown == 0 and distance < reach:
+		_player.motion += at.direction_to(_player.position) * strength / PLAYER.TICK_RATE * (0.013 if distance < radius else 0.005)
+		if damaging and distance < radius:
+			player_health -= 0.05 * 0.25 * _levels_cleared
+
+
+func _push_from_blast(body: RigidBody2D, at: Vector2, radius: float, reach: float,
+		strength: float, near_scale: float, far_scale: float) -> void:
+	var offset := body.position - at
+	var distance := offset.length()
+	if distance < reach and not body.freeze:
+		body.apply_central_impulse(offset.normalized() * body.mass * strength * (near_scale if distance < radius else far_scale))
 
 
 func _replace_enemy(enemy: STARTER) -> void:

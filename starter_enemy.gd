@@ -99,8 +99,7 @@ func _update_stun() -> bool:
 
 func notice(player_position: Vector2) -> void:
 	var was_unaware := _recall == 0
-	_recall = randi_range(120, 240)
-	_last_seen = player_position
+	remember_player(player_position)
 	if was_unaware:
 		for node: Node in get_tree().get_nodes_in_group(GROUP):
 			var enemy = node
@@ -108,6 +107,11 @@ func notice(player_position: Vector2) -> void:
 				and global_position.distance_squared_to(enemy.global_position) < pow(radius * 3.0 + 550.0, 2.0):
 				enemy._last_seen = player_position
 				enemy._alert_ticks = randi_range(30, 89)
+
+
+func remember_player(player_position: Vector2) -> void:
+	_recall = randi_range(120, 240)
+	_last_seen = player_position
 
 
 # Matter.js 在碰撞开始时读取解算前速度。调用方传入世界单位每步的速度。
@@ -137,8 +141,7 @@ func hit_by_projectile(damage: float, player_position: Vector2, notify_nearby: b
 		if notify_nearby:
 			notice(player_position)
 		else:
-			_recall = randi_range(120, 240)
-			_last_seen = player_position
+			remember_player(player_position)
 	return true
 
 

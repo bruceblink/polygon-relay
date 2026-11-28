@@ -3,6 +3,7 @@ extends Node2D
 const PLAYER := preload("res://player.gd")
 const PROJECTILE := preload("res://weapon_projectile.gd")
 const WAVE := preload("res://phonon_wave.gd")
+const MISSILE := preload("res://training_missile.gd")
 const STARTER := preload("res://starter_enemy.gd")
 const BLOCK := preload("res://field_block.gd")
 const UNLIMITED_AMMO := -1
@@ -11,14 +12,17 @@ const GUNS := {
 	&"shotgun": {"pack": 1.6, "description": "Fires a wide burst of short-range pellets."},
 	&"super balls": {"pack": 4.05, "description": "Fires three balls that bounce and retain energy."},
 	&"wave": {"pack": INF, "description": "Emits expanding waves through solid terrain. Hold fire to stop emitting."},
+	&"missiles": {"pack": 2.3, "description": "Launches homing missiles that can explode when close to a target."},
 }
 
 signal enemy_impact(at: Vector2, damage: float)
+signal missile_blast(at: Vector2, radius: float, damaging: bool)
 
 var gun: StringName
 var ammo := 0
 var projectiles: Array[PROJECTILE] = []
 var waves: Array[WAVE] = []
+var missiles: Array[MISSILE] = []
 var wave_terrain: Array[PackedVector2Array] = []
 var _ticks := 0
 var _ready_tick := 0
@@ -26,6 +30,7 @@ var _nail_start := 0
 var _nail_next := 0.0
 var _flash_ticks := 0
 var _flash_point := Vector2.ZERO
+var _missile_flashes: Array[Vector4] = []
 
 
 func equip(name: StringName) -> void:
@@ -44,6 +49,13 @@ func add_ammo() -> void:
 func advance(player: PLAYER, fire_pressed: bool, field_pressed: bool) -> bool:
 	_ticks += 1
 	_flash_ticks = maxi(0, _flash_ticks - 1)
+	for index in range(_missile_flashes.size() - 1, -1, -1):
+		var flash := _missile_flashes[index]
+		flash.w -= 1.0
+		if flash.w == 0.0:
+			_missile_flashes.remove_at(index)
+		else:
+			_missile_flashes[index] = flash
 	for index in range(projectiles.size() - 1, -1, -1):
 		var projectile := projectiles[index]
 		projectile.advance()
@@ -66,8 +78,61 @@ func advance(player: PLAYER, fire_pressed: bool, field_pressed: bool) -> bool:
 			_fire_shotgun(player)
 		&"super balls":
 			_fire_balls(player)
+		&"missiles":
+			_ready_tick = _ticks + floori(45.0 / 0.86)
+			var missile := MISSILE.new()
+			missile.launch(player)
+			missile.enemy_impact.connect(enemy_impact.emit)
+			missiles.append(missile)
+			add_child(missile)
 	ammo -= 1
 	return true
+
+
+func advance_missiles(player: PLAYER, enemies: Array[STARTER]) -> void:
+	for index in range(missiles.size() - 1, -1, -1):
+		var missile := missiles[index]
+		missile.steer(enemies, _ticks)
+		if not missile.detonated and missile.lifetime >= 0:
+			continue
+		var damaging := missile.detonated or (is_instance_valid(missile.target) and missile.target.health >= 0.01)
+		var radius := missile.blast_radius
+		var at := missile.position
+		if damaging:
+			_missile_flashes.append(Vector4(at.x, at.y, radius, 8.0))
+		_missile_flashes.append(Vector4(at.x, at.y, -(100.0 + 2.0 * radius), 8.0))
+		missile_blast.emit(at, radius, damaging)
+		_damage_blast_targets(at, radius, damaging, enemies, player.position)
+		missiles.remove_at(index)
+		remove_child(missile)
+		missile.queue_free()
+
+
+# 每次命中都会缩小后继目标的伤害和半径。隔着地形时伤害减半。
+func _damage_blast_targets(at: Vector2, radius: float, damaging: bool,
+	enemies: Array[STARTER], player_position: Vector2) -> void:
+	var reach := 100.0 + radius * 2.0
+	var damage := radius * 0.019
+	var scale := 1.5
+	var space := get_world_2d().direct_space_state
+	for enemy in enemies:
+		if enemy.health < 0.01:
+			continue
+		var distance := at.distance_to(enemy.position) - enemy.radius
+		if distance < radius:
+			var ray := PhysicsRayQueryParameters2D.create(enemy.position, at, 1)
+			var hit := damage * scale
+			if not space.intersect_ray(ray).is_empty():
+				hit *= 0.5
+			if damaging:
+				enemy.hit_by_projectile(hit, player_position, false)
+			enemy.remember_player(player_position)
+			enemy.apply_central_force(at.direction_to(enemy.position) * sqrt(hit) * enemy.mass * 10000.0)
+			radius *= 0.95
+			scale *= 0.87
+		elif distance < reach and enemy._recall == 0:
+			enemy.remember_player(player_position)
+			enemy.apply_central_force(at.direction_to(enemy.position) * sqrt(damage * scale) * enemy.mass * 6000.0)
 
 
 # 默认波动枪自动发射。按住射击键或搬运方块时暂停发射，已发出的波继续传播。
@@ -135,3 +200,6 @@ func _spawn(player: PLAYER, at: Vector2, motion: Vector2, spec: Dictionary) -> v
 func _draw() -> void:
 	if _flash_ticks > 0:
 		draw_circle(_flash_point, 35.0, Color("#ffbb00"), true, -1.0, true)
+	for flash in _missile_flashes:
+		var color := Color(1.0, 0.098, 0.0, 0.6) if flash.z > 0.0 else Color(0.39, 0.08, 0.0, 0.03)
+		draw_circle(Vector2(flash.x, flash.y), absf(flash.z), color, true, -1.0, true)

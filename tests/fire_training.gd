@@ -90,6 +90,13 @@ func _run() -> void:
 		"An enemy remnant presses the button and raises the door 185 units"):
 		return
 	Input.action_press(&"walk_right")
+	for _tick in 100:
+		if player.position.x >= 1280.0:
+			break
+		await physics_frame
+	Input.action_press(&"jump")
+	await _ticks(9)
+	Input.action_release(&"jump")
 	for _tick in 430:
 		if _game._room_index != FIRE:
 			break

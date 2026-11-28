@@ -55,7 +55,7 @@
 
 第八关 `heal` 已接入生命值、治疗球和满血开门。对照原版 `js/level2.js` 的地形和三个治疗球，以及 `js/player.js`、`js/powerup.js` 的吸取判定、治疗量和溢出规则。原版在 `js/level.js` 将训练难度设为 1，初始生命随倍率从基数 0.25 调整为约 0.2397，治疗球回复和溢出球半径也应用原版倍率。无界面测试核验 Deflect 进入 Heal、接触不会拾取、力场按距离及方向吸取、治疗量、溢出球、血条、门和出口。Windows 窗口核验选关、初始血条、治疗球、提示和关闭的出口门。治疗球反弹轨迹、提示和治疗数字的样式细节待逐步比对。
 
-第九关 `fire` 已接入武器球、选枪、弹药、射击、Starter 和残骸压按钮。无界面测试核验 Heal 进入 Fire、落下的武器球、选枪暂停、取消后补球、补充弹药、默认力场抑制开火、射击产生残骸、开门和通关。Windows 窗口核验选关、开场地形、敌人、按钮、门和提示。选择池现有钉枪、霰弹枪、弹跳球和波动枪。后续武器接入后补齐原版候选池，并校准选择种子、伤害、掉落及物理轨迹。
+第九关 `fire` 已接入武器球、选枪、弹药、射击、Starter 和残骸压按钮。无界面测试核验 Heal 进入 Fire、落下的武器球、选枪暂停、取消后补球、补充弹药、默认力场抑制开火、射击产生残骸、开门和通关。Windows 窗口核验选关、开场地形、敌人、按钮、门和提示。选择池现有钉枪、霰弹枪、弹跳球、波动枪和导弹。后续武器接入后补齐原版候选池，并校准选择种子、伤害、掉落及物理轨迹。
 
 第十关 `nailGun` 已接入空仓钉枪、七颗弹药球、低生命时的治疗球、两只 Spinner 和清敌开门。无界面测试核验 Fire 进入 NailGun 时换枪、空仓、补弹、敌人落入场地、蓄力冲刺、射击、完整的五边形残骸和出口。Windows 窗口核验 960×540 下滚动选关、空仓画面和初始提示。Spinner 的随机护盾、原版与 Godot 的冲刺碰撞轨迹及本关实机通关待核验。
 
@@ -63,7 +63,9 @@
 
 第十二关 `superBall` 已接入上层地形、90 发弹药、Spawner 分裂、自爆小怪和清敌出口。使用基准仓库的 Matter.js 计算了上层多边形的实际顶点。无界面测试核验 ShotGun 进入 SuperBall 时换枪、一发三球、地面反弹、弹体过期、物理弹体命中、生成小怪、接触自爆、门和出口。Windows 窗口核验选关、上下层地形、六只 Spawner 和左键消耗一发弹药。Spawner 随机护盾和原版的逐步碰撞轨迹待比对。
 
-第十三关 `matterWave` 已接入七只 Springer、波动枪、封闭上层和清敌出口。波弧自动发射，按住左键或搬运方块时暂停发射。波弧穿过墙体时减速，两端遇到不同介质时改变传播方向。无界面测试覆盖 SuperBall 接续、波动频率和弹药规则、实体覆盖造成的减速与转向、隔墙命中、清敌和通关。Windows 窗口核验双列选关、无限弹药显示、弹簧锚点和自动波弧。Springer 的随机护盾、出口敌人的随机掉落以及两端逐步物理轨迹待比对。下一关是 `missile`。
+第十三关 `matterWave` 已接入七只 Springer、波动枪、封闭上层和清敌出口。波弧自动发射，按住左键或搬运方块时暂停发射。波弧穿过墙体时减速，两端遇到不同介质时改变传播方向。无界面测试覆盖 SuperBall 接续、波动频率和弹药规则、实体覆盖造成的减速与转向、隔墙命中、清敌和通关。Windows 窗口核验双列选关、无限弹药显示、弹簧锚点和自动波弧。Springer 的随机护盾、出口敌人的随机掉落以及两端逐步物理轨迹待比对。
+
+第十四关 `missile` 已接入 51 发初始弹药、十只 Springer、导弹窄道和远端压力按钮。导弹持续推进，只锁定无遮挡的敌人。蹲姿提供向前的发射速度，爆炸推动敌人、残骸和补给。无界面测试覆盖 MatterWave 接续、站立发射、墙体阻断锁定、蹲姿射过窄道、残骸压下按钮、空仓补给和出口通关。Windows 窗口核验双列选关、关卡提示及开火消耗一发弹药。原版护盾、冲量和连续弹道仍待逐步比对。下一关是 `stack`。
 
 ### 验证和冻结
 
@@ -96,6 +98,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/nail_gun_training.
 godot --headless --path . --fixed-fps 60 --script res://tests/shotgun_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/super_ball_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/matter_wave_training.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/missile_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/training_menu.gd
 godot --path . --windowed
 git diff --check

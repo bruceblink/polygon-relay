@@ -19,7 +19,7 @@
 | 全屏切换 | O |
 | 返回标题页 | Esc |
 
-前十三个训练关可连续游玩。Hold 教玩家用力场拾取和搬运方块，用方块压下按钮。Throw 教玩家用蓄力投掷和轨迹提示，将方块投到高台按钮。ThrowAt 需要用方块击败两只敌人后开门。Deflect 教玩家用力场挡住落弹并穿过通道。Heal 需要用力场吸取治疗球，生命值回满后开门。Fire 教玩家选择武器、开火并用敌人的残骸压下按钮。NailGun 从空钉枪开始，补弹后击败两只 Spinner 才能开门。ShotGun 使用霰弹枪清除三只 Hopper。SuperBall 使用可反弹的弹力球击败上层的 Spawner 和它们产生的小怪。MatterWave 使用能穿墙的自动波弧清除七只 Springer。其余训练和正式开局见[重制计划](docs/01-godot-reimplementation.md)。
+前十四个训练关可连续游玩。Hold 教玩家用力场拾取和搬运方块，用方块压下按钮。Throw 教玩家用蓄力投掷和轨迹提示，将方块投到高台按钮。ThrowAt 需要用方块击败两只敌人后开门。Deflect 教玩家用力场挡住落弹并穿过通道。Heal 需要用力场吸取治疗球，生命值回满后开门。Fire 教玩家选择武器、开火并用敌人的残骸压下按钮。NailGun 从空钉枪开始，补弹后击败两只 Spinner 才能开门。ShotGun 使用霰弹枪清除三只 Hopper。SuperBall 使用可反弹的弹力球击败上层的 Spawner 和它们产生的小怪。MatterWave 使用能穿墙的自动波弧清除七只 Springer。Missile 需要将追踪导弹射入窄道，让 Springer 的残骸压下远处的按钮。最后一个训练关 Stack 和正式开局见[重制计划](docs/01-godot-reimplementation.md)。
 
 ## 来源与许可证
 

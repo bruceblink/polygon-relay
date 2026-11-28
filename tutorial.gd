@@ -181,11 +181,27 @@ const ROOMS := [
 		"terrain": GUN_ROOM_TERRAIN + [Rect2(1175, -850, 50, 500), Rect2(-225, -400, 1450, 50),
 			Rect2(-225, -2800, 1450, 2000), Rect2(1350, -2800, 675, 2450)],
 	},
+	{
+		"title": "Missile", "spawn": Vector2(60, -50),
+		"room": Rect2(1600, -400, 400, 400), "hint_position": Vector2(750, 100),
+		"field_lesson": "missile", "field_puzzle": {"door": Rect2(1612.5, -175, 25, 190)},
+		"starting_gun": &"missiles", "open_exit_roof": true, "right_wall": Rect2(3050, -2800, 1550, 4600),
+		"hint": "use missiles to drop a block on the button", "button": Vector2(2500, 50),
+		"block_cleanup_y": INF,
+		"ammo_positions": GUN_ROOM_AMMO, "medical_supply": GUN_ROOM_MEDICAL_SUPPLY,
+		"ammo_tunnel": AMMO_TUNNEL, "missile_tunnel": Rect2(1550, 25, 475, 25),
+		"springers": [Vector3(2100, -250, 0), Vector3(2200, -250, 0), Vector3(2300, -250, 0),
+			Vector3(2400, -250, 0), Vector3(2500, -250, 0), Vector3(2600, -250, 0), Vector3(2700, -250, 0),
+			Vector3(2800, -250, 0), Vector3(2900, -250, 0), Vector3(3000, -250, 0)],
+		"terrain": [Rect2(10, -10, 100, 20), Rect2(-250, 50, 3500, 1750), Rect2(-200, 0, 950, 100),
+			Rect2(725, 12, 50, 25), Rect2(725, 25, 75, 25), Rect2(750, 38, 75, 25), Rect2(1550, 0, 475, 35),
+			Rect2(1600, -400, 50, 225), Rect2(1600, -600, 425, 250), Rect2(1975, -600, 50, 625),
+			Rect2(2025, -2800, 1075, 2450)] + AMMO_TUNNEL_ROOF,
+	},
 ]
 
-const COMMON_TERRAIN := [
-	Rect2(-2750, -2800, 2600, 4600), Rect2(2000, -2800, 2600, 4600),
-]
+const LEFT_WALL := Rect2(-2750, -2800, 2600, 4600)
+const RIGHT_WALL := Rect2(2000, -2800, 2600, 4600)
 const EXIT_ROOF := Rect2(1600, -1200, 500, 850)
 const EXIT := Vector2(1775, -20)
 const ZOOM_SCALE := 1400.0
