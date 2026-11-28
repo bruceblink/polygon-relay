@@ -6,6 +6,7 @@ const STARTER := preload("res://starter_enemy.gd")
 const SPINNER := preload("res://spinner_enemy.gd")
 const HOPPER := preload("res://hopper_enemy.gd")
 const SPAWNER := preload("res://spawner_enemy.gd")
+const SPRINGER := preload("res://springer_enemy.gd")
 const PLAYER := preload("res://player.gd")
 const HEAL_ORB := preload("res://heal_orb.gd")
 const WEAPONS := preload("res://training_weapons.gd")
@@ -111,11 +112,18 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		enemy.setup(at, 55.0 + ceilf(randf() * 50.0), levels_cleared)
 		add_child(enemy)
 		enemies.append(enemy)
+	for entry: Vector3 in room.get("springers", []):
+		var enemy := SPRINGER.new()
+		var size := entry.z if entry.z > 0.0 else 20.0 + ceilf(randf() * 35.0)
+		enemy.setup(Vector2(entry.x, entry.y), size, levels_cleared)
+		add_child(enemy)
+		enemies.append(enemy)
 	if room.has("weapon_orb") or room.has("starting_gun"):
 		player_health = incoming_health
 		weapons = WEAPONS.new()
 		weapons.enemy_impact.connect(_show_impact)
 		add_child(weapons)
+		weapons.wave_terrain = _terrain_polygons(terrain)
 		_ammo_positions.assign(room.get("ammo_positions", [Vector2(1300.0, -2000.0)]))
 		if room.has("starting_gun"):
 			weapons.equip(room.starting_gun)
@@ -152,6 +160,7 @@ func advance(player: PLAYER, pressed: bool, shoot: bool = false) -> void:
 		_update_weapon_orb(player)
 		if weapon_choices.is_empty() and weapons.advance(player, shoot, pressed):
 			field.drop_on_fire(player)
+		weapons.advance_waves(player, shoot or field.holding, enemies, _blocks)
 	_update_player_contact(player)
 	for index in range(_impacts.size() - 1, -1, -1):
 		_impacts[index].w -= 1.0
@@ -165,6 +174,19 @@ func _spawn_heal(at: Vector2, radius: float, launch := Vector2.ZERO) -> void:
 	orb.setup(at, radius, launch)
 	heal_orbs.append(orb)
 	add_child(orb)
+
+
+# 关卡的静态碰撞多边形也是波动枪计算介质覆盖的依据。
+func _terrain_polygons(terrain: StaticBody2D) -> Array[PackedVector2Array]:
+	var polygons: Array[PackedVector2Array] = []
+	for child in terrain.get_children():
+		if child is CollisionPolygon2D:
+			polygons.append(child.global_transform * child.polygon)
+		elif child is CollisionShape2D:
+			var half := (child.shape as RectangleShape2D).size * 0.5
+			var corners := PackedVector2Array([-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)])
+			polygons.append(child.global_transform * corners)
+	return polygons
 
 
 func _spawn_weapon_orb(at: Vector2) -> void:

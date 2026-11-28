@@ -2,10 +2,15 @@ extends Node2D
 
 const PLAYER := preload("res://player.gd")
 const PROJECTILE := preload("res://weapon_projectile.gd")
+const WAVE := preload("res://phonon_wave.gd")
+const STARTER := preload("res://starter_enemy.gd")
+const BLOCK := preload("res://field_block.gd")
+const UNLIMITED_AMMO := -1
 const GUNS := {
 	&"nail gun": {"pack": 27.0, "description": "Fires nails faster as you hold the trigger."},
 	&"shotgun": {"pack": 1.6, "description": "Fires a wide burst of short-range pellets."},
 	&"super balls": {"pack": 4.05, "description": "Fires three balls that bounce and retain energy."},
+	&"wave": {"pack": INF, "description": "Emits expanding waves through solid terrain. Hold fire to stop emitting."},
 }
 
 signal enemy_impact(at: Vector2, damage: float)
@@ -13,6 +18,8 @@ signal enemy_impact(at: Vector2, damage: float)
 var gun: StringName
 var ammo := 0
 var projectiles: Array[PROJECTILE] = []
+var waves: Array[WAVE] = []
+var wave_terrain: Array[PackedVector2Array] = []
 var _ticks := 0
 var _ready_tick := 0
 var _nail_start := 0
@@ -23,12 +30,14 @@ var _flash_point := Vector2.ZERO
 
 func equip(name: StringName) -> void:
 	gun = name
-	ammo = ceili(GUNS[gun].pack * 22.0)
+	var pack: float = GUNS[gun].pack
+	ammo = UNLIMITED_AMMO if is_inf(pack) else ceili(pack * 22.0)
 	_ready_tick = _ticks + 6
 
 
 func add_ammo() -> void:
-	ammo += ceili((randf() + randf()) * GUNS[gun].pack)
+	if ammo != UNLIMITED_AMMO:
+		ammo += ceili((randf() + randf()) * GUNS[gun].pack)
 
 
 # 射击用固定物理步计算冷却。有效开火每次扣一发，空仓尝试有独立冷却。
@@ -43,6 +52,8 @@ func advance(player: PLAYER, fire_pressed: bool, field_pressed: bool) -> bool:
 			remove_child(projectile)
 			projectile.queue_free()
 	queue_redraw()
+	if gun == &"wave":
+		return false
 	if gun == &"" or not fire_pressed or field_pressed or _ticks <= _ready_tick:
 		return false
 	if ammo == 0:
@@ -57,6 +68,22 @@ func advance(player: PLAYER, fire_pressed: bool, field_pressed: bool) -> bool:
 			_fire_balls(player)
 	ammo -= 1
 	return true
+
+
+# 默认波动枪自动发射。按住射击键或搬运方块时暂停发射，已发出的波继续传播。
+func advance_waves(player: PLAYER, suppressed: bool, enemies: Array[STARTER], blocks: Array[BLOCK]) -> void:
+	if gun == &"wave" and not suppressed and _ticks > _ready_tick:
+		_ready_tick = _ticks + (10 if player.crouched else 15)
+		var wave := WAVE.new()
+		wave.setup(player.look_origin(), player.aim_angle, player.crouched)
+		waves.append(wave)
+		add_child(wave)
+	for index in range(waves.size() - 1, -1, -1):
+		var wave := waves[index]
+		if wave.advance(wave_terrain, enemies, blocks, player.position):
+			waves.remove_at(index)
+			remove_child(wave)
+			wave.queue_free()
 
 
 func _fire_nail(player: PLAYER) -> void:

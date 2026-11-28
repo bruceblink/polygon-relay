@@ -106,7 +106,8 @@ func _run() -> void:
 			break
 		await physics_frame
 	Input.action_release(&"walk_right")
-	if not _expect(_game._room_index == -1 and _game._completed, "The player reaches and charges the SuperBall exit"):
+	if not _expect(_game._room_index == 12 and _game._field_training.weapons.gun == &"wave",
+		"The player reaches the SuperBall exit and enters MatterWave"):
 		return
 	print("SuperBall passed: upper arena, three bouncing balls, expiry, spawned enemies, contact explosion, door and exit.")
 	quit()

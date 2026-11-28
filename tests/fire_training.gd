@@ -42,6 +42,8 @@ func _run() -> void:
 	var selected: StringName = lesson.weapon_choices[0]
 	if lesson.weapon_choices.has(&"nail gun"):
 		selected = &"nail gun"
+	elif selected == &"wave":
+		selected = lesson.weapon_choices[1]
 	var cards := _game._gun_cards.get_child(1) as HBoxContainer
 	var chosen := cards.get_child(lesson.weapon_choices.find(selected)) as Button
 	chosen.pressed.emit()

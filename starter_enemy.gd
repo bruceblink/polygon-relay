@@ -22,6 +22,7 @@ var leaves_remnant := true
 var _explodes_on_contact := false
 var _seen_distance_squared := 2000000.0
 var _uses_vision_cone := true
+var _vision_mask := 1
 
 
 func setup(at: Vector2, size: float, levels_cleared: int) -> void:
@@ -128,12 +129,16 @@ func hit_by_block(block_mass: float, block_velocity: Vector2, relative_velocity:
 	return damage
 
 
-func hit_by_projectile(damage: float, player_position: Vector2) -> bool:
+func hit_by_projectile(damage: float, player_position: Vector2, notify_nearby: bool = true) -> bool:
 	if health < 0.01:
 		return false
 	health -= damage * 0.5 * _damage_scale / sqrt(mass)
 	if health >= 0.01:
-		notice(player_position)
+		if notify_nearby:
+			notice(player_position)
+		else:
+			_recall = randi_range(120, 240)
+			_last_seen = player_position
 	return true
 
 
@@ -150,7 +155,7 @@ func _check_vision(player_position: Vector2, offset: Vector2) -> void:
 	if _uses_vision_cone and _recall == 0 and Vector2.from_angle(rotation).dot(offset.normalized()) <= _look_range:
 		return
 	var ray := PhysicsRayQueryParameters2D.create(global_position,
-		player_position + Vector2(0.0, randf_range(-55.0, 55.0)), 1)
+		player_position + Vector2(0.0, randf_range(-55.0, 55.0)), _vision_mask)
 	if offset.length_squared() < _seen_distance_squared and get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
 		notice(player_position)
 	else:

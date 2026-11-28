@@ -553,7 +553,7 @@ func _draw_health_bar() -> void:
 
 func _draw_gun_hud() -> void:
 	var weapons := _field_training.weapons
-	var label := "%s - %d" % [weapons.gun, weapons.ammo]
+	var label := "%s - %s" % [weapons.gun, "∞" if weapons.ammo == WEAPONS.UNLIMITED_AMMO else str(weapons.ammo)]
 	var width := HUD_FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
 	_hud.draw_rect(Rect2(15.0, 82.0, width + 10.0, 28.0), Color(1.0, 1.0, 1.0, 0.2))
 	_hud.draw_string(HUD_FONT, Vector2(20.0, 104.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color("#222222"))

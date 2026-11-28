@@ -170,6 +170,17 @@ const ROOMS := [
 			Vector2(1206.658986, -430.737327), Vector2(1206.658986, -350.737327),
 			Vector2(-168.341014, -350.737327)],
 	},
+	{
+		"title": "MatterWave", "spawn": Vector2(60, -50),
+		"room": Rect2(1600, -400, 400, 400), "hint_position": Vector2(750, 100),
+		"field_lesson": "clear_with_gun", "field_puzzle": {"door": Rect2(1612.5, -175, 25, 190)},
+		"starting_gun": &"wave", "open_exit_roof": true, "shadow": Rect2(-150, -2800, 1500, 2450),
+		"hint": "use wave to clear the room of mobs", "medical_supply": GUN_ROOM_MEDICAL_SUPPLY,
+		"springers": [Vector3(0, -800, 0), Vector3(200, -800, 0), Vector3(400, -800, 0),
+			Vector3(600, -800, 0), Vector3(800, -800, 0), Vector3(1000, -800, 0), Vector3(1825, -330, 20)],
+		"terrain": GUN_ROOM_TERRAIN + [Rect2(1175, -850, 50, 500), Rect2(-225, -400, 1450, 50),
+			Rect2(-225, -2800, 1450, 2000), Rect2(1350, -2800, 675, 2450)],
+	},
 ]
 
 const COMMON_TERRAIN := [
