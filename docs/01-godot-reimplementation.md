@@ -74,7 +74,11 @@
 1. 先复刻普通模式的关卡顺序。用固定基准的 `js/index.js` 和 `js/level.js` 运行对照样本，核验种子、镜像判定、候选池、短池重复和专用关插入。分支关从原版独立的随机来源选出。通过 `res://tests/run_route.gd` 和 `git diff --check` 后单独提交。此步的回退范围是路线生成器、对照测试和本段记录。
 2. 将路线接入标题正式入口。按批次复刻 `initial` 的地形、线缆、补给和首次出门选择。随后接入首个常规关并核验进出关卡和装备延续。实验模式和社区选关随对应功能接入。
 
-路线生成器已用 Godot 4.7.2 对照原版函数的输出。验证样本包括可镜像种子、带中文和扩展字符的种子、两关和单关候选池、社区及本地关卡加入、空池回退。普通流程包含 14 个关卡，其中 `initial` 后有九个普通关、`reactor`、一个分支关、`subway` 和 `final`。生成器可用于正式开局，标题入口和实际关卡切换待接入。
+`initial` 的首批验收覆盖标题 `start` 与中央封面入口、独立于教程的关卡状态、原版静态地形、三个物理方块、五根线缆的断开点和镜头缩放。通过 `res://tests/initial_room.gd`、训练回归和 Windows 窗口检查后提交。此批回退范围是正式入口和开局地形，补给与出口选择在后续批次接入。
+
+路线生成器已用 Godot 4.7.2 对照原版函数的输出。验证样本包括可镜像种子、带中文和扩展字符的种子、两关和单关候选池、社区及本地关卡加入、空池回退。普通流程包含 14 个关卡，其中 `initial` 后有九个普通关、`reactor`、一个分支关、`subway` 和 `final`。正式入口创建路线。各关之间的切换待实现。
+
+正式首关已接入。无界面测试经标题启动，验证出生点和生命值、原版 23 个静态碰撞区域、三个物理方块、五根线缆的断开顺序、起始和结束镜头缩放，以及退出后重新开局。Windows 窗口核验 `start`、角色、背景线缆和开场血条。此批使用原版断开点和阻力参数。线缆断开后的物理轨迹仍待逐步比对。难度球、开局补给和出口选择待实现。
 
 ### 验证和冻结
 
@@ -111,6 +115,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/missile_training.g
 godot --headless --path . --fixed-fps 60 --script res://tests/stack_training.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/training_menu.gd
 godot --headless --path . --script res://tests/run_route.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/initial_room.gd
 godot --path . --windowed
 git diff --check
 ```

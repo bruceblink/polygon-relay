@@ -195,8 +195,8 @@ func _draw() -> void:
 	draw_arc(Vector2(15.0, 0.0), 4.0, 0.0, TAU, 16, Color("#333333"), 2.0, true)
 
 
-# 用髋关节和脚的位置确定膝盖，人物蹲下时腿会随身体高度弯曲。
-func _draw_leg(phase: float, offset: float, stroke: Color) -> void:
+# 用髋关节和脚的位置确定膝盖。角色和首关线缆读取相同的关节坐标。
+func leg_joints(phase: float, offset: float) -> PackedVector2Array:
 	var hip := Vector2(12.0 + offset, 24.0 + offset)
 	var angle := _step_phase + phase
 	var foot := Vector2(2.2 * _step_size * cos(angle) + offset,
@@ -209,12 +209,18 @@ func _draw_leg(phase: float, offset: float, stroke: Color) -> void:
 	var across := sqrt(maxf(0.0, 55.0 * 55.0 - along * along))
 	var knee := hip + direction * along + Vector2(-direction.y, direction.x) * across
 	knee.x += offset
-	draw_polyline(PackedVector2Array([hip, knee, foot]), stroke, 5.0, true)
+	return PackedVector2Array([hip, knee, foot])
+
+
+func _draw_leg(phase: float, offset: float, stroke: Color) -> void:
+	var joints := leg_joints(phase, offset)
+	var foot := joints[2]
+	draw_polyline(joints, stroke, 5.0, true)
 	var toe := Vector2(14.0, 5.0) if grounded else Vector2(12.0, 8.0)
 	draw_polyline(PackedVector2Array([foot + Vector2(-toe.x, toe.y), foot, foot + toe]),
 		stroke, 4.0, true)
-	_draw_joint(hip, 9.0, stroke)
-	_draw_joint(knee, 5.0, stroke)
+	_draw_joint(joints[0], 9.0, stroke)
+	_draw_joint(joints[1], 5.0, stroke)
 	_draw_joint(foot + Vector2.DOWN, 4.0, stroke)
 
 

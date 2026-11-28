@@ -3,6 +3,8 @@ extends Node2D
 const PLAYER := preload("res://player.gd")
 const TITLE := preload("res://title.gd")
 const TUTORIAL := preload("res://tutorial.gd")
+const INITIAL_ROOM := preload("res://initial_room.gd")
+const RUN_ROUTE := preload("res://run_route.gd")
 const FIELD_TRAINING := preload("res://field_training.gd")
 const DEFLECT_TRAINING := preload("res://deflect_training.gd")
 const WEAPONS := preload("res://training_weapons.gd")
@@ -41,6 +43,8 @@ var _gun_cards := VBoxContainer.new()
 var _terrain: StaticBody2D
 var _field_training: FIELD_TRAINING
 var _deflect_training: DEFLECT_TRAINING
+var _initial_room: INITIAL_ROOM
+var _run_route: RUN_ROUTE
 var _room: Dictionary
 var _room_index := -1
 var _instruction_done := false
@@ -49,6 +53,8 @@ var _is_paused := false
 var _training_finish_age := -1.0
 var _exit_ticks := 0
 var _edge_zoom := 1.0
+var _zoom_scale := TUTORIAL.ZOOM_SCALE
+var _zoom_transition_ticks := 0
 var _jump_queued := false
 var _field_queued := false
 var _fire_queued := false
@@ -100,6 +106,7 @@ func _render_setup() -> void:
 	_gun_cards.add_theme_constant_override("separation", 10)
 	_gun_draft.hide()
 	_gun_draft.mouse_filter = Control.MOUSE_FILTER_STOP
+	_title.start_requested.connect(_start_campaign)
 	_title.training_requested.connect(_load_room)
 	_hud.draw.connect(_draw_hud)
 	get_viewport().size_changed.connect(_resize)
@@ -134,7 +141,7 @@ func _input(event: InputEvent) -> void:
 			_jump_queued = true
 		elif not _instruction_done and event.is_action_pressed(&"walk_right"):
 			_update_instruction(true)
-		if _room.has("field_lesson") and event.is_action_pressed(&"field"):
+		if (_initial_room != null or _room.has("field_lesson")) and event.is_action_pressed(&"field"):
 			_field_queued = true
 		if _has_active_weapons() and event.is_action_pressed(&"fire_gun"):
 			_fire_queued = true
@@ -156,6 +163,7 @@ func _input(event: InputEvent) -> void:
 func _show_title() -> void:
 	get_tree().paused = false
 	_close_terrain()
+	_run_route = null
 	_room_index = -1
 	_training_finish_age = -1.0
 	_title.show()
@@ -164,12 +172,24 @@ func _show_title() -> void:
 	_resize()
 
 
+func _start_campaign() -> void:
+	var seed_text := str(floori(Time.get_unix_time_from_system() * 1000.0) % 100000)
+	_run_route = RUN_ROUTE.new(seed_text, randf())
+	_set_up_room(0, INITIAL_ROOM.ROOM, false, true)
+
+
 func _load_room(index: int, advancing: bool = false) -> void:
+	_run_route = null
+	_set_up_room(index, TUTORIAL.ROOMS[index], advancing)
+
+
+# 训练和正式关复用场景生命周期。教程额外组装共用侧墙、出口顶棚和提示。
+func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool = false) -> void:
 	get_tree().paused = false
 	var incoming_health := _field_training.player_health if advancing and is_instance_valid(_field_training) else 0.25
 	_close_terrain()
 	_room_index = index
-	_room = TUTORIAL.ROOMS[index]
+	_room = room
 	_instruction_done = false
 	_field_instruction = 0
 	_is_paused = false
@@ -178,6 +198,8 @@ func _load_room(index: int, advancing: bool = false) -> void:
 	_fire_queued = false
 	_exit_ticks = 0
 	_edge_zoom = 1.0
+	_zoom_scale = 1000.0 if initial else TUTORIAL.ZOOM_SCALE
+	_zoom_transition_ticks = 120 if initial else 0
 	_health_bar_target = 0.0
 	_health_bar_from = 0.0
 	_health_bar_width = 0.0
@@ -186,10 +208,11 @@ func _load_room(index: int, advancing: bool = false) -> void:
 
 	_terrain = StaticBody2D.new()
 	add_child(_terrain)
-	_add_terrain_rectangle(TUTORIAL.LEFT_WALL)
-	_add_terrain_rectangle(_room.get("right_wall", TUTORIAL.RIGHT_WALL))
-	if not _room.get("open_exit_roof", false):
-		_add_terrain_rectangle(TUTORIAL.EXIT_ROOF)
+	if not initial:
+		_add_terrain_rectangle(TUTORIAL.LEFT_WALL)
+		_add_terrain_rectangle(_room.get("right_wall", TUTORIAL.RIGHT_WALL))
+		if not _room.get("open_exit_roof", false):
+			_add_terrain_rectangle(TUTORIAL.EXIT_ROOF)
 	for rect: Rect2 in _room.terrain:
 		_add_terrain_rectangle(rect)
 	if _room.has("base"):
@@ -197,7 +220,7 @@ func _load_room(index: int, advancing: bool = false) -> void:
 		base.polygon = PackedVector2Array(_room.base)
 		_terrain.add_child(base)
 	var spawn: Vector2 = _room.spawn
-	if _room.has("field_lesson") and not _room.has("projectile_lane"):
+	if initial or (_room.has("field_lesson") and not _room.has("projectile_lane")):
 		_field_training = FIELD_TRAINING.new()
 		add_child(_field_training)
 		_field_training.setup(_room, _terrain, _player, int(advancing), incoming_health)
@@ -207,8 +230,12 @@ func _load_room(index: int, advancing: bool = false) -> void:
 		_deflect_training.setup(spawn, _player)
 	_entrance_outline = _arch(spawn + Vector2(-50.0, 20.0), 30.0, 170.0)
 	_exit_position = _room.get("exit", TUTORIAL.EXIT)
-	_exit_outline = _arch(_exit_position, 20.0, 170.6667)
+	_exit_outline = _arch(_exit_position, _room.get("exit_bottom", 20.0), 170.6667)
 	_player.respawn(spawn)
+	if initial:
+		_initial_room = INITIAL_ROOM.new()
+		_initial_room.player = _player
+		add_child(_initial_room)
 	_player.show()
 	_camera.position = spawn
 	_camera.force_update_scroll()
@@ -224,6 +251,10 @@ func _load_room(index: int, advancing: bool = false) -> void:
 
 func _close_terrain() -> void:
 	_gun_draft.hide()
+	if _initial_room != null:
+		remove_child(_initial_room)
+		_initial_room.queue_free()
+		_initial_room = null
 	if is_instance_valid(_field_training):
 		_field_training.field.reset(_player)
 		remove_child(_field_training)
@@ -260,10 +291,10 @@ func _physics_process(_delta: float) -> void:
 	if _player.look_origin().y > TUTORIAL.FALL_HEIGHT:
 		_player.respawn(_room.spawn)
 		_camera.position = _room.spawn
-	if not _instruction_done:
+	if _initial_room == null and not _instruction_done:
 		_update_instruction(right)
 	_update_camera()
-	if _room.has("field_lesson"):
+	if _initial_room != null or _room.has("field_lesson"):
 		var field_pressed := Input.is_action_pressed(&"field") or _field_queued
 		_field_queued = false
 		if is_instance_valid(_field_training):
@@ -272,11 +303,16 @@ func _physics_process(_delta: float) -> void:
 			_field_training.advance(_player, field_pressed, fire_pressed)
 		else:
 			_deflect_training.advance(_player, field_pressed)
-		_advance_field_instruction(field_pressed)
+		if _initial_room != null:
+			_initial_room.advance()
+		else:
+			_advance_field_instruction(field_pressed)
 		if _room.has("weapon_orb") and not _field_training.weapon_choices.is_empty():
 			_show_gun_draft()
 			return
 	if _training_finish_age < 0.0 and _update_exit():
+		if _initial_room != null:
+			return
 		if _room_index + 1 == TUTORIAL.ROOMS.size():
 			_training_finish_age = 0.0
 		else:
@@ -293,7 +329,7 @@ func _process(delta: float) -> void:
 		if _training_finish_age >= TRAINING_RETURN_SECONDS:
 			_show_title()
 			return
-	if _room.has("heal_orbs") or _room.has("medical_supply") or _has_active_weapons():
+	if _initial_room != null or _room.has("heal_orbs") or _room.has("medical_supply") or _has_active_weapons():
 		var width := floorf(300.0 * _field_training.player_health ** 1.4)
 		if width != _health_bar_target:
 			_health_bar_from = _health_bar_width
@@ -379,7 +415,7 @@ func _update_exit() -> bool:
 	var offset := _player.position - _exit_position
 	var inside := offset.x > 0.0 and offset.x < 100.0 and offset.y > -250.0 and offset.y < 35.0
 	if inside and _player.motion.y < 0.15:
-		_exit_ticks += 1
+		_exit_ticks = mini(EXIT_TICKS, _exit_ticks + 1)
 	else:
 		_exit_ticks = maxi(0, _exit_ticks - 1)
 	if inside and _player.grounded:
@@ -396,7 +432,10 @@ func _update_camera() -> void:
 	var normalized := bounded_cursor / size - Vector2(0.5, 0.5)
 	var edge_distance := maxf(normalized.x * normalized.x, normalized.y * normalized.y)
 	_edge_zoom = lerpf(_edge_zoom, 1.0 + 4.0 * edge_distance * edge_distance, 0.04)
-	_camera.zoom = Vector2.ONE * (size.y / TUTORIAL.ZOOM_SCALE / _edge_zoom)
+	if _zoom_transition_ticks > 0:
+		_zoom_scale += (float(_room.zoom) - _zoom_scale) / _zoom_transition_ticks
+		_zoom_transition_ticks -= 1
+	_camera.zoom = Vector2.ONE * (size.y / _zoom_scale / _edge_zoom)
 	var aim_origin := _player.look_origin()
 	_camera.position = _camera.position.lerp(aim_origin + (bounded_cursor - size / 2.0) * 0.8, 0.07)
 	_camera.force_update_scroll()
@@ -407,7 +446,7 @@ func _update_camera() -> void:
 func _resize() -> void:
 	_gun_draft.size = get_viewport_rect().size
 	if _room_index >= 0:
-		_camera.zoom = Vector2.ONE * (get_viewport_rect().size.y / TUTORIAL.ZOOM_SCALE / _edge_zoom)
+		_camera.zoom = Vector2.ONE * (get_viewport_rect().size.y / _zoom_scale / _edge_zoom)
 	queue_redraw()
 	_hud.queue_redraw()
 	_foreground.queue_redraw()
@@ -416,16 +455,21 @@ func _resize() -> void:
 func _draw() -> void:
 	if _room_index < 0:
 		return
+	if _initial_room != null:
+		_initial_room.draw_background(self)
 	draw_rect(_room.room, Color("#f2f2f2"))
-	draw_colored_polygon(_entrance_outline, Color("#cccccc"))
-	draw_rect(TUTORIAL.LEFT_WALL, TERRAIN_COLOR)
-	draw_rect(_room.get("right_wall", TUTORIAL.RIGHT_WALL), TERRAIN_COLOR)
-	if not _room.get("open_exit_roof", false):
-		draw_rect(TUTORIAL.EXIT_ROOF, TERRAIN_COLOR)
+	if _initial_room == null:
+		draw_colored_polygon(_entrance_outline, Color("#cccccc"))
+		draw_rect(TUTORIAL.LEFT_WALL, TERRAIN_COLOR)
+		draw_rect(_room.get("right_wall", TUTORIAL.RIGHT_WALL), TERRAIN_COLOR)
+		if not _room.get("open_exit_roof", false):
+			draw_rect(TUTORIAL.EXIT_ROOF, TERRAIN_COLOR)
 	for rect: Rect2 in _room.terrain:
 		draw_rect(rect, TERRAIN_COLOR)
 	if _room.has("base"):
 		draw_colored_polygon(PackedVector2Array(_room.base), TERRAIN_COLOR)
+	if _initial_room != null:
+		return
 	var world_hint: String
 	if _room.has("field_lesson"):
 		var hints := _field_hints()
@@ -448,6 +492,8 @@ func _draw_foreground() -> void:
 	if _room_index < 0:
 		return
 	_foreground.draw_rect(_room.room, Color(0.0, 1.0, 1.0, 0.05))
+	if _initial_room != null:
+		_initial_room.draw_foreground(_foreground)
 	if _room.has("projectile_lane"):
 		_foreground.draw_rect(_room.projectile_lane, Color(1.0, 0.0, 1.0, 0.013))
 	if _room.has("ammo_tunnel"):
@@ -481,8 +527,9 @@ func _draw_hud() -> void:
 		fade.a = ease(minf(1.0, _training_finish_age / TRAINING_FADE_SECONDS), -2.0)
 		_hud.draw_rect(Rect2(Vector2.ZERO, size), fade)
 		return
-	_draw_instruction(size)
-	if _room.has("heal_orbs") or _room.has("medical_supply") or _has_active_weapons():
+	if _initial_room == null:
+		_draw_instruction(size)
+	if _initial_room != null or _room.has("heal_orbs") or _room.has("medical_supply") or _has_active_weapons():
 		_draw_health_bar()
 	if _has_active_weapons() and _field_training.weapons.gun != &"":
 		_draw_gun_hud()

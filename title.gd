@@ -1,6 +1,7 @@
 extends Node2D
 
 signal training_requested(index: int)
+signal start_requested
 
 const TUTORIAL := preload("res://tutorial.gd")
 const INK := Color("#333333")
@@ -15,6 +16,7 @@ const TWO_COLUMN_MIN_WIDTH := 900.0
 var _picker := false
 var _menu: VBoxContainer
 var _training: Button
+var _start: Button
 var _room_scroll: ScrollContainer
 var _room_buttons: GridContainer
 var _scroll_hint: Label
@@ -25,6 +27,11 @@ func _ready() -> void:
 	_menu = VBoxContainer.new()
 	_menu.add_theme_constant_override("separation", MENU_GAP)
 	add_child(_menu)
+	_start = _add_button("start")
+	_start.custom_minimum_size = Vector2(86.0, 46.0)
+	_start.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_menu.add_child(_start)
+	_start.pressed.connect(_start_campaign)
 	_training = _add_button("training")
 	_training.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_menu.add_child(_training)
@@ -94,10 +101,28 @@ func _select(index: int) -> void:
 	training_requested.emit(index)
 
 
+func _start_campaign() -> void:
+	if _picker:
+		_toggle_picker()
+	_start.release_focus()
+	start_requested.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or not event.pressed:
+		return
+	var size := get_viewport_rect().size
+	var side := minf(size.x, size.y)
+	if Rect2((size - Vector2.ONE * side) / 2.0, Vector2.ONE * side).has_point(event.position):
+		get_viewport().set_input_as_handled()
+		_start_campaign()
+
+
 func _position_menu() -> void:
 	var viewport_size := get_viewport_rect().size
 	var row_height := BUTTON_SIZE.y + MENU_GAP
-	var list_available := maxf(0.0, viewport_size.y - BUTTON_SIZE.y - MENU_GAP - MENU_MARGIN * 2.0)
+	var button_height := BUTTON_SIZE.y + row_height
+	var list_available := maxf(0.0, viewport_size.y - button_height - MENU_GAP - MENU_MARGIN * 2.0)
 	var single_column_height := TUTORIAL.ROOMS.size() * row_height - MENU_GAP
 	var columns := 2 if viewport_size.x >= TWO_COLUMN_MIN_WIDTH and single_column_height > list_available else 1
 	_room_buttons.columns = columns
@@ -111,9 +136,9 @@ func _position_menu() -> void:
 		room_width += _room_scroll.get_v_scroll_bar().get_combined_minimum_size().x + 4.0
 	_room_scroll.custom_minimum_size = Vector2(room_width, room_height)
 	_scroll_hint.visible = show_hint
-	var menu_size := BUTTON_SIZE
+	var menu_size := Vector2(BUTTON_SIZE.x, button_height)
 	if _picker:
-		menu_size = Vector2(room_width, BUTTON_SIZE.y + MENU_GAP + room_height + hint_space)
+		menu_size = Vector2(room_width, button_height + MENU_GAP + room_height + hint_space)
 	_menu.reset_size()
 	_menu.size = menu_size
 	_menu.position = (viewport_size - menu_size - Vector2.ONE * MENU_MARGIN).max(Vector2.ZERO)

@@ -87,6 +87,8 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		var spawn: Rect2 = data.block
 		_block_shape = _block_rectangle(spawn.size)
 		block = _spawn_block(spawn.get_center(), _block_shape)
+	for spawn: Rect2 in room.get("dynamic_blocks", []):
+		_spawn_block(spawn.get_center(), _block_rectangle(spawn.size))
 	for index: int in room.get("falling_blocks", 0):
 		var size := Vector2(randf_range(30.0, 110.0), randf_range(30.0, 110.0))
 		_spawn_block(Vector2(280.0, -2000.0 - 500.0 * index) + size * 0.5, _block_rectangle(size))
@@ -139,6 +141,8 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		if player_health < 1.0:
 			for entry: Vector3 in room.medical_supply:
 				_spawn_heal(Vector2(entry.x, entry.y), entry.z)
+	elif room.has("dynamic_blocks"):
+		player_health = incoming_health
 	add_child(field)
 
 
