@@ -27,6 +27,7 @@ const HEAL_INTRO := "your health is displayed in the top left corner"
 const HEAL_HINTS := ["use your field to pick up heal orbs until your health is full"]
 const FIRE_HINTS := ["use your field to pick up the orb", "choose a gun",
 	"use the left mouse button to shoot the mobs", "drop a block on the red button to open the door"]
+const NAIL_GUN_HINTS := ["use your field to pick up ammo for your nail gun", "use the left mouse button to shoot the mobs"]
 
 var _player := PLAYER.new()
 var _camera := Camera2D.new()
@@ -131,7 +132,7 @@ func _input(event: InputEvent) -> void:
 			_update_instruction(true)
 		if _room.has("field_lesson") and event.is_action_pressed(&"field"):
 			_field_queued = true
-		if _room.has("weapon_orb") and event.is_action_pressed(&"fire_gun"):
+		if _has_active_weapons() and event.is_action_pressed(&"fire_gun"):
 			_fire_queued = true
 	if event.is_action_pressed(&"fullscreen"):
 		var is_fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -161,6 +162,7 @@ func _show_title(completed: bool = false) -> void:
 
 func _load_room(index: int, advancing: bool = false) -> void:
 	get_tree().paused = false
+	var incoming_health := _field_training.player_health if advancing and is_instance_valid(_field_training) else 0.25
 	_close_terrain()
 	_room_index = index
 	_room = TUTORIAL.ROOMS[index]
@@ -194,7 +196,7 @@ func _load_room(index: int, advancing: bool = false) -> void:
 	if _room.has("field_puzzle"):
 		_field_training = FIELD_TRAINING.new()
 		add_child(_field_training)
-		_field_training.setup(_room, _terrain, _player, int(advancing))
+		_field_training.setup(_room, _terrain, _player, int(advancing), incoming_health)
 	elif _room.has("projectile_lane"):
 		_deflect_training = DEFLECT_TRAINING.new()
 		add_child(_deflect_training)
@@ -281,7 +283,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if _room_index < 0:
 		return
-	if _room.has("heal_orbs") or _room.has("weapon_orb"):
+	if _room.has("heal_orbs") or _has_active_weapons():
 		var width := floorf(300.0 * _field_training.player_health ** 1.4)
 		if width != _health_bar_target:
 			_health_bar_from = _health_bar_width
@@ -331,6 +333,11 @@ func _advance_field_instruction(pressed: bool) -> void:
 				3:
 					if _field_training.button_pressed:
 						next = 4
+		"nail_gun":
+			if _field_instruction == 0 and _field_training.weapons.ammo > 0:
+				next = 1
+			elif _field_instruction == 1 and _field_training.enemies.is_empty():
+				next = 2
 		_:
 			var field := _field_training.field
 			match _field_instruction:
@@ -407,6 +414,8 @@ func _draw() -> void:
 		world_hint = hints[_field_instruction] if _field_instruction < hints.size() else ""
 		if _room.has("heal_orbs") and _field_instruction == 0:
 			world_hint = "pick up heal orbs until your health is full"
+		elif _room.get("field_lesson") == "nail_gun" and _field_instruction < NAIL_GUN_HINTS.size():
+			world_hint = ["use your field to pick up the ammo orbs", "use the left mouse button to shoot at the mobs"][_field_instruction]
 	elif _instruction_done:
 		world_hint = WALK_HINT if _room_index == 0 else ""
 	else:
@@ -451,9 +460,9 @@ func _draw_hud() -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 19, TERRAIN_COLOR)
 		return
 	_draw_instruction(size)
-	if _room.has("heal_orbs") or _room.has("weapon_orb"):
+	if _room.has("heal_orbs") or _has_active_weapons():
 		_draw_health_bar()
-	if _room.has("weapon_orb") and _field_training.weapons.gun != &"":
+	if _has_active_weapons() and _field_training.weapons.gun != &"":
 		_draw_gun_hud()
 	if _gun_draft.visible:
 		_hud.draw_rect(Rect2(Vector2.ZERO, size), Color(0.6, 0.6, 0.6, 0.9))
@@ -523,6 +532,8 @@ func _field_hints() -> Array:
 			return HEAL_HINTS
 		"fire":
 			return FIRE_HINTS
+		"nail_gun":
+			return NAIL_GUN_HINTS
 		_:
 			return HOLD_HINTS
 
@@ -542,6 +553,10 @@ func _draw_gun_hud() -> void:
 	var width := HUD_FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
 	_hud.draw_rect(Rect2(15.0, 82.0, width + 10.0, 28.0), Color(1.0, 1.0, 1.0, 0.2))
 	_hud.draw_string(HUD_FONT, Vector2(20.0, 104.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color("#222222"))
+
+
+func _has_active_weapons() -> bool:
+	return is_instance_valid(_field_training) and _field_training.weapons != null
 
 
 # 选枪时暂停场景和物理，保留界面输入。关闭选择后恢复同一关卡。

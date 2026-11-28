@@ -93,7 +93,8 @@ func _run() -> void:
 			break
 		await physics_frame
 	Input.action_release(&"walk_right")
-	if not _expect(_game._room_index == -1 and _game._completed, "Fire charges the lowered exit and completes"):
+	if not _expect(_game._room_index == 9 and _game._field_training.weapons.gun == &"nail gun"
+		and _game._field_training.weapons.ammo == 0, "Fire charges its lowered exit and enters NailGun with the reset weapon"):
 		return
 	print("Fire passed: pickup, paused draft, cancel/replacement, ammo refill, weapon fire, enemy remnant, button and exit.")
 	quit()
@@ -117,16 +118,16 @@ func _check_ammo_refill() -> bool:
 	lesson.weapons.ammo = 0
 	_game._player.respawn(Vector2(1300.0, -23.0))
 	await _ticks(3)
-	if not _expect(lesson.weapon_orb != null and lesson.weapon_orb.radius == 17.0,
+	if not _expect(lesson.ammo_orbs.size() == 1 and lesson.ammo_orbs[0].radius == 17.0,
 		"Empty ammo calls in one ammo orb through the tunnel"):
 		return false
 	Input.action_press(&"field")
 	for _tick in 320:
-		if lesson.weapon_orb == null:
+		if lesson.ammo_orbs.is_empty():
 			break
-		await _aim_at(lesson.weapon_orb.position)
+		await _aim_at(lesson.ammo_orbs[0].position)
 	Input.action_release(&"field")
-	return _expect(lesson.weapon_orb == null and lesson.weapons.ammo > 0 and not _game._gun_draft.visible,
+	return _expect(lesson.ammo_orbs.is_empty() and lesson.weapons.ammo > 0 and not _game._gun_draft.visible,
 		"Picking up incoming ammo refills the selected gun without showing another draft")
 
 

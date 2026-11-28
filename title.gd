@@ -10,6 +10,8 @@ const FONT := preload("res://ui/arial.tres")
 var _picker := false
 var _menu: VBoxContainer
 var _training: Button
+var _room_scroll: ScrollContainer
+var _room_buttons: VBoxContainer
 var _preview: Texture2D = preload("res://ui/mouse.svg")
 
 
@@ -18,11 +20,21 @@ func _ready() -> void:
 	_menu.add_theme_constant_override("separation", 6)
 	add_child(_menu)
 	_training = _add_button("training")
+	_menu.add_child(_training)
 	_training.pressed.connect(_toggle_picker)
+	_room_scroll = ScrollContainer.new()
+	_room_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_room_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_room_scroll.follow_focus = true
+	_menu.add_child(_room_scroll)
+	_room_buttons = VBoxContainer.new()
+	_room_buttons.add_theme_constant_override("separation", 6)
+	_room_scroll.add_child(_room_buttons)
 	for index in range(TUTORIAL.ROOMS.size()):
 		var button := _add_button(TUTORIAL.ROOMS[index].title)
 		button.pressed.connect(_select.bind(index))
-		button.hide()
+		_room_buttons.add_child(button)
+	_room_scroll.hide()
 	get_viewport().size_changed.connect(_position_menu)
 	_position_menu()
 
@@ -47,14 +59,14 @@ func _add_button(title: String) -> Button:
 	highlighted.bg_color = Color("#eeeeee")
 	button.add_theme_stylebox_override("hover", highlighted)
 	button.add_theme_stylebox_override("pressed", highlighted)
-	_menu.add_child(button)
 	return button
 
 
 func _toggle_picker() -> void:
 	_picker = not _picker
-	for index in range(1, _menu.get_child_count()):
-		(_menu.get_child(index) as Button).visible = _picker
+	_room_scroll.visible = _picker
+	if _picker:
+		_room_scroll.set_deferred("scroll_vertical", 0)
 	_position_menu()
 
 
@@ -66,8 +78,11 @@ func _select(index: int) -> void:
 
 
 func _position_menu() -> void:
-	var menu_height := 46.0 + (52.0 * TUTORIAL.ROOMS.size() if _picker else 0.0)
-	_menu.position = get_viewport_rect().size - Vector2(146.0, menu_height + 4.0)
+	var viewport_size := get_viewport_rect().size
+	var room_height := minf(TUTORIAL.ROOMS.size() * 52.0 - 6.0, maxf(46.0, viewport_size.y - 60.0))
+	_room_scroll.custom_minimum_size = Vector2(142.0, room_height)
+	var menu_height := 46.0 + (room_height + 6.0 if _picker else 0.0)
+	_menu.position = viewport_size - Vector2(146.0, menu_height + 4.0)
 
 
 func _process(_delta: float) -> void:

@@ -16,18 +16,25 @@ var _alert_ticks := 0
 var _look_range := 0.0
 var _scan_direction := 1.0
 var _damage_scale := 1.0
+var body_color := Color("#9ccdc6")
+var contact_damage_scale := 0.35 * 0.5
+var _seen_distance_squared := 2000000.0
 
 
 func setup(at: Vector2, size: float, levels_cleared: int) -> void:
+	_setup_polygon(at, size, 8, 0.0005)
+	_damage_scale = pow(0.2, 0.25 * levels_cleared)
+
+
+func _setup_polygon(at: Vector2, size: float, sides: int, density: float) -> void:
 	position = at
 	radius = size
-	_damage_scale = pow(0.2, 0.25 * levels_cleared)
-	for index in 8:
-		vertices.append((Vector2.from_angle(TAU * (index + 0.5) / 8.0) * radius).snapped(Vector2(0.001, 0.001)))
+	for index in sides:
+		vertices.append((Vector2.from_angle(TAU * (index + 0.5) / sides) * radius).snapped(Vector2(0.001, 0.001)))
 	var collider := CollisionPolygon2D.new()
 	collider.polygon = vertices
 	add_child(collider)
-	mass = radius * radius * 2.0 * sqrt(2.0) * 0.0005
+	mass = radius ** 2 * 0.5 * sides * sin(TAU / sides) * density
 	gravity_scale = 0.0
 	linear_damp_mode = RigidBody2D.DAMP_MODE_REPLACE
 	linear_damp = 0.3
@@ -50,21 +57,12 @@ func setup(at: Vector2, size: float, levels_cleared: int) -> void:
 func advance(player_position: Vector2) -> void:
 	if health < 0.01:
 		return
-	_vision_ticks -= 1
 	var offset := player_position - global_position
-	if _vision_ticks == 0:
-		_vision_ticks = _vision_interval
-		_check_vision(player_position, offset)
-	if _alert_ticks > 0:
-		_alert_ticks -= 1
-		if _alert_ticks == 0 and _recall == 0:
-			_recall = 120
-	if stun_ticks > 0:
-		stun_ticks -= 1
-		_recall = 0
-		if linear_velocity.y < 120.0:
-			apply_central_force(Vector2.DOWN * 400.0 * mass)
-	elif _recall > 0:
+	_update_awareness(player_position, offset)
+	if _update_stun():
+		queue_redraw()
+		return
+	if _recall > 0:
 		var direction := global_position.direction_to(_last_seen)
 		var multiplier := -1.0 if offset.length_squared() < 400000.0 + radius * radius else 1.0
 		apply_central_force(direction * STEERING * multiplier * mass)
@@ -72,6 +70,27 @@ func advance(player_position: Vector2) -> void:
 		# 原版转矩按惯量缩放，各尺寸的敌人用同一角加速度扫描环境。
 		apply_torque(_scan_direction * mass * radius * radius * 0.2)
 	queue_redraw()
+
+
+func _update_awareness(player_position: Vector2, offset: Vector2) -> void:
+	_vision_ticks -= 1
+	if _vision_ticks == 0:
+		_vision_ticks = _vision_interval
+		_check_vision(player_position, offset)
+	if _alert_ticks > 0:
+		_alert_ticks -= 1
+		if _alert_ticks == 0 and _recall == 0:
+			_recall = 120
+
+
+func _update_stun() -> bool:
+	if stun_ticks == 0:
+		return false
+	stun_ticks -= 1
+	_recall = 0
+	if linear_velocity.y < 120.0:
+		apply_central_force(Vector2.DOWN * 400.0 * mass)
+	return true
 
 
 func notice(player_position: Vector2) -> void:
@@ -120,14 +139,14 @@ func _check_vision(player_position: Vector2, offset: Vector2) -> void:
 		return
 	var ray := PhysicsRayQueryParameters2D.create(global_position,
 		player_position + Vector2(0.0, randf_range(-55.0, 55.0)), 1)
-	if offset.length_squared() < 2000000.0 and get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
+	if offset.length_squared() < _seen_distance_squared and get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
 		notice(player_position)
 	else:
 		_recall = maxi(0, _recall - _vision_interval)
 
 
 func _draw() -> void:
-	draw_colored_polygon(vertices, Color("#9ccdc6") if stun_ticks == 0 else Color("#9e9e9e"))
+	draw_colored_polygon(vertices, body_color if stun_ticks == 0 else Color("#9e9e9e"))
 	var outline := vertices.duplicate()
 	outline.append(outline[0])
 	draw_polyline(outline, INK, 2.0, true)

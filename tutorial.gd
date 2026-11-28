@@ -11,6 +11,8 @@ const FIELD_PUZZLE := {
 	"block": Rect2(1025, -75, 50, 50), "respawn_block": Vector2(1050, -525),
 	"door": Rect2(1612.5, -175, 25, 190),
 }
+const AMMO_TUNNEL := Rect2(1250, -2800, 100, 2200)
+const AMMO_TUNNEL_ROOF := [Rect2(-150, -2800, 1400, 2200), Rect2(1350, -2800, 675, 2200)]
 
 # 坐标取自基准提交的 js/level2.js。进门与出门使用原脚本的绘制原点。
 const ROOMS := [
@@ -114,16 +116,31 @@ const ROOMS := [
 		"room": Rect2(1600, -350, 400, 400), "hint_position": Vector2(750, 100),
 		"field_lesson": "fire", "field_puzzle": {"door": Rect2(1612.5, -125, 25, 190)},
 		"button": Vector2(400, 0), "weapon_orb": Vector2(1300, -1500), "open_exit_roof": true,
-		"ammo_tunnel": Rect2(1250, -2800, 100, 2200),
+		"ammo_tunnel": AMMO_TUNNEL,
 		"enemies": [Vector3(900, -300, 35), Vector3(1400, -400, 44)],
 		"terrain": [
 			Rect2(10, -10, 100, 20), Rect2(-250, 50, 3500, 1750), Rect2(-200, 0, 950, 100),
-			Rect2(-150, -2800, 1400, 2200), Rect2(1350, -2800, 675, 2200),
 			Rect2(725, -588, 50, 25), Rect2(725, -600, 75, 25), Rect2(750, -612, 75, 25),
 			Rect2(-275, -650, 1025, 87), Rect2(725, 12, 50, 25),
 			Rect2(725, 25, 75, 25), Rect2(750, 38, 75, 25),
 			Rect2(1600, -600, 425, 300), Rect2(1600, -400, 50, 275),
-		],
+		] + AMMO_TUNNEL_ROOF,
+	},
+	{
+		"title": "NailGun", "spawn": Vector2(60, -50),
+		"room": Rect2(1600, -400, 400, 400), "hint_position": Vector2(750, 100),
+		"field_lesson": "nail_gun", "field_puzzle": {"door": Rect2(1612.5, -175, 25, 190)},
+		"starting_gun": &"nail gun", "starting_ammo": 0, "ammo_tunnel": AMMO_TUNNEL, "open_exit_roof": true,
+		"ammo_positions": [Vector2(1300, -2000), Vector2(1305, -2200), Vector2(1302, -2300),
+			Vector2(1303, -2400), Vector2(1301, -2500), Vector2(1306, -2600), Vector2(1304, -2700)],
+		"medical_supply": [Vector3(1298, -3500, 23), Vector3(1305, -3000, 35)],
+		"spinners": [Vector3(1300, -3000, 25), Vector3(1301, -3200, 30)],
+		"terrain": [
+			Rect2(10, -10, 100, 20), Rect2(-250, 50, 3500, 1750), Rect2(-200, 0, 950, 100),
+			Rect2(1575, 0, 500, 100), Rect2(725, 12, 50, 25), Rect2(725, 25, 75, 25), Rect2(750, 38, 75, 25),
+			Rect2(1525, 25, 75, 50), Rect2(1500, 38, 50, 25), Rect2(1550, 12, 50, 25),
+			Rect2(1600, -400, 50, 225), Rect2(1600, -600, 425, 250),
+		] + AMMO_TUNNEL_ROOF,
 	},
 ]
 
