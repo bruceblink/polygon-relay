@@ -8,6 +8,8 @@ const STARTER := preload("res://starter_enemy.gd")
 const SPINNER := preload("res://spinner_enemy.gd")
 const HOPPER := preload("res://hopper_enemy.gd")
 const EXPLODER := preload("res://exploder_enemy.gd")
+const SHOOTER := preload("res://shooter_enemy.gd")
+const SHOOTER_BULLET := preload("res://shooter_bullet.gd")
 const SPAWNER := preload("res://spawner_enemy.gd")
 const SPRINGER := preload("res://springer_enemy.gd")
 const PLAYER := preload("res://player.gd")
@@ -30,6 +32,7 @@ var field := FIELD.new()
 var block: BLOCK
 var enemies: Array[STARTER] = []
 var _blocks: Array[BLOCK] = []
+var _reflected_blocks: Dictionary[BLOCK, int] = {}
 var door: AnimatableBody2D
 var block_on_button := false
 var heal_orbs: Array[HEAL_ORB] = []
@@ -218,7 +221,7 @@ func spawn_campaign_supply(room: Dictionary) -> void:
 
 
 # 只实例化已复刻的敌种。其他敌人的名称和点位保留给后续实现。
-func spawn_campaign_enemies(roster: Array[Dictionary]) -> void:
+func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int) -> void:
 	var damage_done := DIFFICULTY.damage_done(_difficulty_options)
 	var faster := &"isFasterMobs" in _difficulty_options
 	var accel_scale := 1.1 if _difficulty_mode == 1.0 else minf(6.0, pow(1.024, _levels_cleared * _difficulty_mode))
@@ -241,19 +244,48 @@ func spawn_campaign_enemies(roster: Array[Dictionary]) -> void:
 				enemy = EXPLODER.new()
 				if radius == 0.0:
 					radius = 40.0 + ceilf(randf() * 50.0)
+			&"shooter":
+				enemy = SHOOTER.new()
+				if radius == 0.0:
+					radius = 25.0 + ceilf(randf() * 50.0)
 			_:
 				continue
 		enemy.setup(entry.at, radius, _levels_cleared)
 		enemy.configure_campaign(_levels_cleared, tier, damage_done, faster, accel_scale)
 		if enemy is EXPLODER:
 			enemy.self_destructed.connect(_schedule_self_destruct)
+		elif enemy is SHOOTER:
+			enemy.sync_vision_cycle(simulation_tick)
+			enemy.fired.connect(_spawn_shooter_bullet)
 		add_child(enemy)
 		enemies.append(enemy)
+
+
+func _spawn_shooter_bullet(at: Vector2, velocity_per_second: Vector2, radius: float) -> void:
+	var bullet := SHOOTER_BULLET.new()
+	bullet.setup_bullet(at, velocity_per_second, radius)
+	bullet.configure_campaign(_levels_cleared, 1, DIFFICULTY.damage_done(_difficulty_options), false, 1.0)
+	bullet.self_destructed.connect(_schedule_self_destruct)
+	bullet.reflected.connect(_reflect_shooter_bullet)
+	add_child(bullet)
+	enemies.append(bullet)
 
 
 func _schedule_self_destruct(damage: float) -> void:
 	_self_destruct_damage = damage
 	_self_destruct_ticks = 2
+
+
+# 默认力场将敌弹变为有重量的临时方块。保留转换前的速度来确定反向发射。
+func _reflect_shooter_bullet(bullet: SHOOTER_BULLET) -> void:
+	var reflected := _spawn_block(bullet.position, bullet.vertices)
+	reflected.rotation = bullet.rotation
+	reflected.mass *= 2.0
+	reflected.collision_layer = FIELD.THROWN_LAYER
+	reflected.collision_mask = FIELD.TERRAIN_LAYER | FIELD.BLOCK_LAYER | FIELD.THROWN_LAYER | FIELD.ENEMY_LAYER | SHOOTER_BULLET.LAYER
+	var speed := maxf(40.0 * PLAYER.TICK_RATE, bullet.linear_velocity.length())
+	reflected.launch(-bullet.linear_velocity.normalized() * speed)
+	_reflected_blocks[reflected] = 120
 
 
 func advance(player: PLAYER, pressed: bool, shoot: bool, simulation_tick: int) -> void:
@@ -269,6 +301,10 @@ func advance(player: PLAYER, pressed: bool, shoot: bool, simulation_tick: int) -
 			enemies.remove_at(index)
 		else:
 			enemy.advance(player.position)
+	for reflected: BLOCK in _reflected_blocks.keys():
+		_reflected_blocks[reflected] -= 1
+		if _reflected_blocks[reflected] < 0:
+			_discard_block(reflected, player)
 	if not _blocks.is_empty():
 		_clear_escaped_block(player)
 	if _uses_button:
@@ -503,30 +539,43 @@ func _heal_scale() -> float:
 func _update_player_contact(player: PLAYER) -> void:
 	if _hurt_cooldown != 0:
 		return
+	for enemy in enemies:
+		if enemy is SHOOTER_BULLET and enemy.health >= 0.01 and player in enemy.get_colliding_bodies():
+			_hurt_by_enemy(player, enemy)
+			return
 	for index in player.get_slide_collision_count():
 		var enemy := player.get_slide_collision(index).get_collider() as STARTER
-		if enemy == null or enemy.stun_ticks != 0 or enemy.health < 0.01:
+		if enemy == null or enemy.stun_ticks != 0 or enemy.health < 0.01 or enemy is SHOOTER_BULLET:
 			continue
-		var away := enemy.position.direction_to(player.position) * 8.0
-		enemy.notice(player.position)
-		player.motion += away
-		enemy.linear_velocity -= away * PLAYER.TICK_RATE
-		player_health -= enemy.hit_player() * _campaign_defense
-		_hurt_cooldown = 31
+		_hurt_by_enemy(player, enemy)
 		break
+
+
+func _hurt_by_enemy(player: PLAYER, enemy: STARTER) -> void:
+	var away := enemy.position.direction_to(player.position) * 8.0
+	enemy.notice(player.position)
+	player.motion += away
+	enemy.linear_velocity -= away * PLAYER.TICK_RATE
+	player_health -= enemy.hit_player() * _campaign_defense
+	_hurt_cooldown = 31
 
 
 func _clear_escaped_block(player: PLAYER) -> void:
 	for candidate in _blocks:
 		if (candidate.position.x > 1675.0 and candidate.position.y > _cleanup_y) or candidate.position.y > _block_fall_height:
-			field.discard_block(candidate, player)
-			_blocks.erase(candidate)
-			remove_child(candidate)
-			candidate.queue_free()
+			_discard_block(candidate, player)
 			break
 	if _blocks.is_empty() and _has_replacement_block:
 		_spawn_block(_replacement_center, _block_shape)
 	block = _blocks[0] if not _blocks.is_empty() else null
+
+
+func _discard_block(candidate: BLOCK, player: PLAYER) -> void:
+	field.discard_block(candidate, player)
+	_reflected_blocks.erase(candidate)
+	_blocks.erase(candidate)
+	remove_child(candidate)
+	candidate.queue_free()
 
 
 func _spawn_block(center: Vector2, points: PackedVector2Array) -> BLOCK:

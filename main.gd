@@ -424,7 +424,7 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 			_field_training.restore_difficulty_orb()
 		elif campaign:
 			_field_training.restore_campaign_state(campaign_state)
-			_field_training.spawn_campaign_enemies(_room.encounter)
+			_field_training.spawn_campaign_enemies(_room.encounter, _simulation_tick)
 			_field_training.spawn_campaign_supply(_room)
 	elif _room.has("projectile_lane"):
 		_deflect_training = DEFLECT_TRAINING.new()

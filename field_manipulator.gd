@@ -4,6 +4,7 @@ const PLAYER := preload("res://player.gd")
 const BLOCK := preload("res://field_block.gd")
 const STARTER := preload("res://starter_enemy.gd")
 const PROJECTILE := preload("res://sniper_projectile.gd")
+const SHOOTER_BULLET := preload("res://shooter_bullet.gd")
 const TICKS_PER_SECOND := PLAYER.TICK_RATE
 const HALF_ARC := PI * 0.2
 const FIELD_RANGE := 155.0
@@ -110,13 +111,16 @@ func _clear_path(point: Vector2) -> bool:
 
 func _deflect_enemies(enemies: Array[STARTER], player: PLAYER) -> void:
 	for enemy in enemies:
-		if not _can_deflect(enemy.position, enemy.radius):
+		if enemy.health < 0.01 or not _can_deflect(enemy.position, enemy.radius):
 			continue
 		enemy.notice(player.position)
 		var toward_player := enemy.position.direction_to(player.position)
 		var relative := player.motion - enemy.linear_velocity / TICKS_PER_SECOND
 		var mass_root := sqrt(enemy.mass)
 		_spend_deflect_energy(mass_root, relative.length())
+		if enemy is SHOOTER_BULLET:
+			enemy.reflect()
+			mass_root = maxf(sqrt(0.15), mass_root)
 		var speed := 15.0 / mass_root
 		var needed := speed - relative.dot(toward_player)
 		if needed > 0.0:

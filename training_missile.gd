@@ -2,6 +2,7 @@ extends "res://weapon_projectile.gd"
 
 const THRUST := 6600.0
 const TURN_LIMIT := 0.08
+const SHOOTER_BULLET := preload("res://shooter_bullet.gd")
 
 var blast_radius := 0.0
 var lock_interval := 0
@@ -51,7 +52,7 @@ func _refresh_target(enemies: Array[STARTER]) -> void:
 	var space := get_world_2d().direct_space_state
 	for enemy in enemies:
 		var distance := future.distance_squared_to(enemy.position)
-		if enemy.health >= 0.01 and distance < nearest:
+		if enemy.health >= 0.01 and distance < nearest and not enemy is SHOOTER_BULLET:
 			var ray := PhysicsRayQueryParameters2D.create(position, enemy.position, 1)
 			if space.intersect_ray(ray).is_empty():
 				nearest = distance
