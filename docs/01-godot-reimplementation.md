@@ -1,5 +1,7 @@
 # 01 Polygon Relay 开发计划
 
+> 当前后续执行计划见 [02-follow-up-development-plan.md](02-follow-up-development-plan.md)。本文保留第一阶段历史过程、基准说明和已完成批次记录。
+
 项目分两个阶段。第一阶段完成 n-gon 的 1∶1 复刻，通过测试和验收后冻结基准版本。第二阶段从该版本开始，逐项实现用户指定的创意和优化。
 
 ## 基准与术语

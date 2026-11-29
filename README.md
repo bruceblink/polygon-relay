@@ -40,7 +40,7 @@ Godot 4.7.2 标准导出模板已安装到 `~/Library/Application Support/Godot/
 | 全屏切换 | O |
 | 返回标题页 | Esc |
 
-十五个训练关可连续游玩。Hold 教玩家用力场拾取和搬运方块，用方块压下按钮。Throw 教玩家用蓄力投掷和轨迹提示，将方块投到高台按钮。ThrowAt 需要用方块击败两只敌人后开门。Deflect 教玩家用力场挡住落弹并穿过通道。Heal 需要用力场吸取治疗球，生命值回满后开门。Fire 教玩家选择武器、开火并用敌人的残骸压下按钮。NailGun 从空钉枪开始，补弹后击败两只 Spinner 才能开门。ShotGun 使用霰弹枪清除三只 Hopper。SuperBall 使用可反弹的弹力球击败上层的 Spawner 和它们产生的小怪。MatterWave 使用能穿墙的自动波弧清除七只 Springer。Missile 需要将追踪导弹射入窄道，让 Springer 的残骸压下远处的按钮。Stack 教玩家用力场叠起方块，跳上高台并从出口返回标题。正式开局和后续机制见[重制计划](docs/01-godot-reimplementation.md)。
+十五个训练关可连续游玩。Hold 教玩家用力场拾取和搬运方块，用方块压下按钮。Throw 教玩家用蓄力投掷和轨迹提示，将方块投到高台按钮。ThrowAt 需要用方块击败两只敌人后开门。Deflect 教玩家用力场挡住落弹并穿过通道。Heal 需要用力场吸取治疗球，生命值回满后开门。Fire 教玩家选择武器、开火并用敌人的残骸压下按钮。NailGun 从空钉枪开始，补弹后击败两只 Spinner 才能开门。ShotGun 使用霰弹枪清除三只 Hopper。SuperBall 使用可反弹的弹力球击败上层的 Spawner 和它们产生的小怪。MatterWave 使用能穿墙的自动波弧清除七只 Springer。Missile 需要将追踪导弹射入窄道，让 Springer 的残骸压下远处的按钮。Stack 教玩家用力场叠起方块，跳上高台并从出口返回标题。开发状态和后续计划见[重制历史](docs/01-godot-reimplementation.md)与[后续开发计划](docs/02-follow-up-development-plan.md)。
 
 ## 来源与许可证
 
