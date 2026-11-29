@@ -276,6 +276,10 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 				enemy = SPRINGER.new()
 				if radius == 0.0:
 					radius = 20.0 + ceilf(randf() * 35.0)
+			&"spawner":
+				enemy = SPAWNER.new()
+				if radius == 0.0:
+					radius = 55.0 + ceilf(randf() * 50.0)
 			&"exploder":
 				enemy = EXPLODER.new()
 				if radius == 0.0:
