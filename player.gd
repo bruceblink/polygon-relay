@@ -2,6 +2,7 @@ extends CharacterBody2D
 
 # 保留 Matter.js 每帧速度的单位，在调用 Godot 碰撞求解器时转为每秒速度。
 const TICK_RATE := 60.0
+const HISTORY_TICKS := 600
 const ACCELERATION := 0.016 * 1000.0 / 18.0
 const GRAVITY := 0.0024 * 1000.0 / 3.6
 const JUMP_SPEED := -0.42 * 1000.0 / 18.0
@@ -33,6 +34,8 @@ var _hard_landing_ticks := 0
 var _look_height := 70.0
 var _step_size := 0.0
 var _step_phase := 0.0
+var _position_history := PackedVector2Array()
+var _history_index := 0
 
 
 func _ready() -> void:
@@ -71,6 +74,17 @@ func respawn(at: Vector2) -> void:
 	_look_height = 70.0
 	_step_size = 0.0
 	_step_phase = 0.0
+
+
+# 换关清空追踪记录。关内从高空返回时仍保留原来的路线。
+func reset_position_history() -> void:
+	_position_history.resize(HISTORY_TICKS)
+	_position_history.fill(position)
+	_history_index = 0
+
+
+func position_steps_ago(ticks: int) -> Vector2:
+	return _position_history[posmod(_history_index - ticks, HISTORY_TICKS)]
 
 
 func launch_from_boost(per_tick: Vector2) -> void:
@@ -141,6 +155,9 @@ func advance(left: bool, right: bool, down: bool, up: bool, jump_pressed: bool) 
 		_hard_landing_ticks = 0
 	motion = velocity / TICK_RATE
 	_update_pose()
+	if not _position_history.is_empty():
+		_history_index = (_history_index + 1) % HISTORY_TICKS
+		_position_history[_history_index] = position
 
 
 func _set_crouched(value: bool) -> void:

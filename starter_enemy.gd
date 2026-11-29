@@ -25,6 +25,8 @@ var contact_damage_scale := 0.35 * 0.5
 var leaves_remnant := true
 var is_shield := false
 var shielded := false
+var is_boss := false
+var phase_invulnerable := false
 var _explodes_on_contact := false
 var _seen_distance_squared := 2000000.0
 var _uses_vision_cone := true
@@ -139,13 +141,13 @@ func hit_by_block(block_mass: float, block_velocity: Vector2, relative_velocity:
 	var relative_speed := relative_velocity.length()
 	var block_min_speed_squared := 36.0 if _campaign_combat else 81.0
 	var relative_min_speed := 9.0 if _campaign_combat else 11.0
-	if health < 0.01 or block_velocity.length_squared() <= block_min_speed_squared or relative_speed <= relative_min_speed:
+	if health < 0.01 or phase_invulnerable or block_velocity.length_squared() <= block_min_speed_squared or relative_speed <= relative_min_speed:
 		return 0.0
 	var damage := 0.075 * relative_speed * block_mass * (0.7 if shielded else 1.0)
 	health -= damage * _damage_scale / sqrt(mass)
 	var stun := damage / sqrt(block_mass)
 	if stun > 0.5 and not shielded and not is_shield:
-		stun_ticks = int(60.0 + 60.0 * sqrt(stun))
+		stun_ticks = int((60.0 + 60.0 * sqrt(stun)) * (0.2 if is_boss else 1.0))
 		if linear_velocity.length_squared() > 180.0 * 180.0:
 			linear_velocity *= 0.8
 		angular_velocity *= 0.8
@@ -155,7 +157,7 @@ func hit_by_block(block_mass: float, block_velocity: Vector2, relative_velocity:
 
 
 func hit_by_projectile(damage: float, player_position: Vector2, notify_nearby: bool = true) -> bool:
-	if health < 0.01:
+	if health < 0.01 or phase_invulnerable:
 		return false
 	if shielded:
 		if notify_nearby:

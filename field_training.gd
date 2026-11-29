@@ -11,6 +11,7 @@ const EXPLODER := preload("res://exploder_enemy.gd")
 const SHOOTER := preload("res://shooter_enemy.gd")
 const SHOOTER_BULLET := preload("res://shooter_bullet.gd")
 const MOB_SHIELD := preload("res://mob_shield.gd")
+const REVOLUTION_BOSS := preload("res://revolution_boss.gd")
 const SPAWNER := preload("res://spawner_enemy.gd")
 const SPRINGER := preload("res://springer_enemy.gd")
 const PLAYER := preload("res://player.gd")
@@ -72,6 +73,7 @@ var _player: PLAYER
 var _hurt_cooldown := 0
 var player_health := 1.0
 var _impacts: Array[Vector4] = []
+var _beam_impacts: Array[Vector4] = []
 var _heal_flash := 0
 var _heal_display := 0
 var _heal_amount := 0
@@ -79,6 +81,7 @@ var _levels_cleared := 0
 var _campaign_defense := 1.0
 var _self_destruct_ticks := 0
 var _self_destruct_damage := 0.0
+var _boss_field_spawned := false
 
 
 func block_completes_instruction() -> bool:
@@ -187,7 +190,8 @@ func campaign_state() -> Dictionary:
 		held = {"vertices": Transform2D(target.rotation, Vector2.ZERO) * target.vertices,
 			"friction": target.physics_material_override.friction, "damp": target.linear_damp}
 	return {"gun": weapons.gun, "ammo": weapons.ammo, "research": research_count,
-		"energy": field.energy, "recent": _recent_weapon_choices.duplicate(), "held": held}
+		"energy": field.energy, "recent": _recent_weapon_choices.duplicate(), "held": held,
+		"boss_field_spawned": _boss_field_spawned}
 
 
 func restore_campaign_state(state: Dictionary) -> void:
@@ -196,6 +200,7 @@ func restore_campaign_state(state: Dictionary) -> void:
 		weapons.ammo = state.ammo
 	research_count = state.research
 	field.energy = state.energy
+	_boss_field_spawned = state.boss_field_spawned
 	_recent_weapon_choices.assign(state.recent)
 	if not state.held.is_empty():
 		var held := _spawn_block(_player.look_origin(), state.held.vertices)
@@ -250,9 +255,16 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 				enemy = SHOOTER.new()
 				if radius == 0.0:
 					radius = 25.0 + ceilf(randf() * 50.0)
+			&"revolutionBoss":
+				enemy = REVOLUTION_BOSS.new()
 			_:
 				continue
-		enemy.setup(entry.at, radius, _levels_cleared)
+		if enemy is REVOLUTION_BOSS:
+			enemy.setup_boss(entry.at, _player, _levels_cleared * _difficulty_mode)
+			enemy.sync_vision_cycle(simulation_tick)
+			enemy.beam_hit.connect(_hurt_by_beam)
+		else:
+			enemy.setup(entry.at, radius, _levels_cleared)
 		enemy.configure_campaign(_levels_cleared, tier, damage_done, faster, accel_scale)
 		if enemy is EXPLODER:
 			enemy.self_destructed.connect(_schedule_self_destruct)
@@ -287,6 +299,13 @@ func _spawn_shooter_bullet(at: Vector2, velocity_per_second: Vector2, radius: fl
 func _schedule_self_destruct(damage: float) -> void:
 	_self_destruct_damage = damage
 	_self_destruct_ticks = 2
+
+
+func _hurt_by_beam(at: Vector2, damage: float) -> void:
+	if _hurt_cooldown == 0 and player_health >= 0.0:
+		player_health -= damage * _campaign_defense
+		_hurt_cooldown = 31
+		_beam_impacts.append(Vector4(at.x, at.y, damage * 1500.0, 20.0))
 
 
 # 默认力场将敌弹变为有重量的临时方块。保留转换前的速度来确定反向发射。
@@ -348,6 +367,10 @@ func advance(player: PLAYER, pressed: bool, shoot: bool, simulation_tick: int) -
 		_impacts[index].w -= 1.0
 		if _impacts[index].w <= 0.0:
 			_impacts.remove_at(index)
+	for index in range(_beam_impacts.size() - 1, -1, -1):
+		_beam_impacts[index].w -= 1.0
+		if _beam_impacts[index].w <= 0.0:
+			_beam_impacts.remove_at(index)
 	queue_redraw()
 
 
@@ -493,6 +516,9 @@ func _update_power_ups(player: PLAYER) -> void:
 		orb.age += 1
 		orb.queue_redraw()
 	for orb in _power_ups:
+		# 力场和科技球先按原版生成，选择界面接入后再允许拾取。
+		if orb.kind in [HEAL_ORB.Kind.FIELD, HEAL_ORB.Kind.TECH]:
+			continue
 		if not _pull_orb(orb, player):
 			continue
 		if orb.kind == HEAL_ORB.Kind.HEAL and 1.0 - player_health <= 0.01:
@@ -638,6 +664,8 @@ func _push_from_blast(body: RigidBody2D, at: Vector2, radius: float, reach: floa
 
 
 func _replace_enemy(enemy: STARTER) -> void:
+	if enemy.is_boss:
+		_spawn_boss_rewards(enemy.position, &"isSecondBoss" in _difficulty_options)
 	# 原版敌人死亡后保留可搬运的残骸。分裂时各块按面积质心创建。
 	if enemy.leaves_remnant:
 		if enemy.vertices.size() > 5 and randf() < 0.25:
@@ -653,6 +681,22 @@ func _replace_enemy(enemy: STARTER) -> void:
 		_spawn_children(enemy)
 	remove_child(enemy)
 	enemy.queue_free()
+
+
+func _spawn_boss_rewards(at: Vector2, second_boss_enabled: bool) -> void:
+	var field_eligible := not _boss_field_spawned and _levels_cleared >= 1 + int(&"isLateEquipment" in _difficulty_options)
+	for index in (1 if second_boss_enabled else 2):
+		var launch := Vector2(randf_range(-7.5, 7.5), randf_range(-12.0, -3.0)) * PLAYER.TICK_RATE
+		if index == 0 and field_eligible:
+			_spawn_orb(HEAL_ORB.Kind.FIELD, at, 45.0, launch)
+			_boss_field_spawned = true
+		elif randf() < 0.97:
+			_spawn_orb(HEAL_ORB.Kind.TECH, at, 42.0, launch)
+		else:
+			_spawn_orb(HEAL_ORB.Kind.WEAPON, at, 35.0, launch)
+	_spawn_orb(HEAL_ORB.Kind.AMMO, at + Vector2(25.0, -25.0), 17.0)
+	if _difficulty_mode > 6.0:
+		_spawn_orb(HEAL_ORB.Kind.AMMO, at + Vector2(-25.0, -50.0), 17.0)
 
 
 func _spawn_children(parent: SPAWNER) -> void:
@@ -746,6 +790,8 @@ func _draw() -> void:
 		draw_rect(Rect2(door.position - _door_rect.size / 2.0, _door_rect.size), Color("#666666"))
 	for impact in _impacts:
 		draw_circle(Vector2(impact.x, impact.y), impact.z, Color(0.0, 0.0, 0.0, 0.7), true, -1.0, true)
+	for impact in _beam_impacts:
+		draw_circle(Vector2(impact.x, impact.y), impact.z, Color(0.314, 0.0, 1.0, 0.5), true, -1.0, true)
 	if _heal_flash > 4:
 		draw_circle(_player.look_origin(), _heal_flash, Color(HEAL_ORB.COLOR, 0.25), true, -1.0, true)
 	if _heal_display > 0:

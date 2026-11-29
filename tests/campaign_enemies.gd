@@ -76,7 +76,7 @@ func _check_encounter_and_death() -> bool:
 	seed(0)
 	game._advance_campaign()
 	var room := game._field_training
-	if not _expect(game._room.title == "skyscrapers" and room.enemies.size() == 2,
+	if not _expect(game._room.title == "skyscrapers" and room.enemies.size() == 3 and room.enemies[2].is_boss,
 		"The real transition instantiates the available enemies at the source points"):
 		return false
 	var exploder := room.enemies[0] as EXPLODER

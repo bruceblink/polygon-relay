@@ -3,10 +3,11 @@ extends RigidBody2D
 const COLOR := Color("#00eebb")
 const WORLD_GRAVITY := 2400.0
 const ORB_LAYER := 64
-enum Kind { HEAL, AMMO, WEAPON, RESEARCH, DIFFICULTY }
+enum Kind { HEAL, AMMO, WEAPON, RESEARCH, DIFFICULTY, FIELD, TECH }
 const TINTS := {
 	Kind.HEAL: COLOR, Kind.AMMO: Color("#446677"),
 	Kind.WEAPON: Color("#2266aa"), Kind.RESEARCH: Color("#ff77bb"), Kind.DIFFICULTY: Color.BLACK,
+	Kind.FIELD: Color("#00ccff"), Kind.TECH: Color("#958aff"),
 }
 
 var kind: Kind

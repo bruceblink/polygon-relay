@@ -52,7 +52,7 @@ func _refresh_target(enemies: Array[STARTER]) -> void:
 	var space := get_world_2d().direct_space_state
 	for enemy in enemies:
 		var distance := future.distance_squared_to(enemy.position)
-		if enemy.health >= 0.01 and distance < nearest and not enemy is SHOOTER_BULLET:
+		if enemy.health >= 0.01 and not enemy.phase_invulnerable and distance < nearest and not enemy is SHOOTER_BULLET:
 			var ray := PhysicsRayQueryParameters2D.create(position, enemy.position, 1)
 			if space.intersect_ray(ray).is_empty():
 				nearest = distance

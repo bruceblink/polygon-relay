@@ -138,12 +138,15 @@ func _damage_blast_targets(at: Vector2, radius: float, damaging: bool,
 			if damaging:
 				enemy.hit_by_projectile(hit, player_position, false)
 			enemy.remember_player(player_position)
-			enemy.apply_central_force(at.direction_to(enemy.position) * sqrt(hit) * enemy.mass * 10000.0)
+			if not enemy.phase_invulnerable:
+				var force_scale := 3000.0 if enemy.is_boss else 10000.0
+				enemy.apply_central_force(at.direction_to(enemy.position) * sqrt(hit) * enemy.mass * force_scale)
 			radius *= 0.95
 			scale *= 0.87
 		elif distance < reach and enemy._recall == 0:
 			enemy.remember_player(player_position)
-			enemy.apply_central_force(at.direction_to(enemy.position) * sqrt(damage * scale) * enemy.mass * 6000.0)
+			if not enemy.is_boss and not enemy.phase_invulnerable:
+				enemy.apply_central_force(at.direction_to(enemy.position) * sqrt(damage * scale) * enemy.mass * 6000.0)
 
 
 # 默认波动枪自动发射。按住射击键或搬运方块时暂停发射，已发出的波继续传播。

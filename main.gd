@@ -413,6 +413,8 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 		_terrain.add_child(base)
 	var spawn: Vector2 = _room.spawn
 	_player.respawn(spawn)
+	if campaign:
+		_player.reset_position_history()
 	if campaign or (_room.has("field_lesson") and not _room.has("projectile_lane")):
 		_field_training = FIELD_TRAINING.new()
 		add_child(_field_training)
