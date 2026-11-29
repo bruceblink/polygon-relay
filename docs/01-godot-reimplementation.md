@@ -81,6 +81,7 @@
 8. 用种子 `1` 接入 Shielding Boss。核对初始护盾、受伤重置计时、全关加盾、轨道敌弹、死亡清除护盾和奖励。使用 `res://tests/shielding_boss.gd`、Godot 回归和 Windows 窗口验收。此批可通过对应提交撤销该首领、轨道敌弹和相关护盾规则。
 9. 接入 `corridor` 的正反向路线、地形、传送带、方向按钮、斜向弹射台和方块清除线。核对同一局的关卡切换与装备延续、地图机制和首领候选。使用 `res://tests/corridor.gd`、Godot 全量回归、`git diff --check` 和 Windows 窗口验收。此批可通过对应提交撤销地图和相关交互。
 10. 实现 `shooterBoss` 的瞄准、齐射和多圈轨道弹。核对 `corridor` 生成、120 步后锚定、难度参数、死亡奖励和轨道弹清理。运行 `res://tests/shooter_boss.gd`、Godot 全量回归、`git diff --check` 和 Windows 窗口验收。回退范围为首领和共用射击、轨道及锚定逻辑。
+11. 接入 `satellite` 的地形、镜像、电梯、弹射台和 Laser Boss。核对种子 `1` 从 `corridor` 进入、原版轮廓和四种激光首领位置、平台上下行及载人、激光被方块阻挡。运行 `res://tests/satellite.gd`、Godot 全量回归、`git diff --check` 和 Windows 窗口验收。回退范围为地图、载人电梯及该关的首领。
 
 共用出口已接入静止弧线和角色穿过弧线时的波纹。波纹与出口充能分别判定。`res://tests/exit_ripple.gd` 核对触发位置、固定端点、衰减及换关重置。Windows 960×540 窗口确认 Walk 中角色走入出口时，弧线随穿入位置变形。此批的回退范围为出口轮廓和波纹。镜面取样及反馈另行验收。
 
@@ -117,6 +118,8 @@ Shooter 和 Hopper 已接入单体护盾。护盾随敌人移动，抵挡子弹�
 `corridor` 已接入正式路线。种子 `5` 从西侧进入，种子 `1` 经过 `skyscrapers` 后从东侧进入。反向路线交换出入口并增加入口附近的地形，关内传送带和斜向弹射台仍使用原坐标与方向。固定原版函数和 Matter.js 核对了两种路线的地图形状数量和坡道质心。Godot 测试核对 8 条传送带、2 个方向按钮、4 个斜向弹射台和 4 条方块清除线的布置，并验证换关续接、底部带方向切换、方块弹出、斜向弹射和移除手持方块。Windows 960×540 验收通过 `start` 和 `play` 进入种子 `1`。测试脚本把玩家移到上一关出口、传送带和左按钮，核对实际充能换关、弹药延续、传送带移动和反转。普通敌群、尚未实现的首领、关卡公告字样和逐步物理轨迹仍待对照。
 
 Shooter Boss 已接入 `corridor`。首领记忆玩家的位置、蓄力并从枪口齐射，子弹沿独立方向散开。默认难度下进入第二个常规关时，它生成 4 圈共 20 枚轨道弹，每次齐射 3 枚敌弹。Godot 测试核对 120 次更新后记录锚点、齐射散布、伤害倍率、死亡奖励及轨道弹清理。Windows 验收使用固定随机抽样，脚本触发出口换关并将玩家与首领移到测试平台。核对窗口中的轨道弹和自动齐射，锚定和弹体的逐步物理轨迹仍待对照。
+
+`satellite` 已接入正式路线。固定原版函数核对正向与镜像的出入口、24 个矩形、7 个多边形，以及电梯起点和顶点。镜像会移动多边形质心，保留其局部边方向。Laser Boss 使用四个候选区域发射三道旋转光束，地形与可搬运方块能挡住光束。Godot 测试核对发射区域、站立乘梯、上行和回落、镜像弹射台及光束阻挡和伤害。Windows 960×540 验收使用种子 `1` 和固定的独立抽样。测试脚本触发 `corridor` 出口并将玩家移到电梯上，实例确认换关后保留霰弹枪的 7 发弹药，以及电梯载玩家上升。电梯由 Godot 移动平台驱动，载荷对运行轨迹的影响、手持方块遮光、额外敌群和公告仍待对照或实现。
 
 ### 验证和冻结
 
@@ -163,6 +166,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/revolution_boss.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/shielding_boss.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/corridor.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/shooter_boss.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/satellite.gd
 godot --path . --windowed
 git diff --check
 ```

@@ -70,14 +70,10 @@ func _check_reverse() -> bool:
 		"Seed 1 reverses the entrance and exit with added terrain without mirroring the world"):
 		return false
 	var tech_count := field_room._power_ups.filter(func(orb: ORB) -> bool: return orb.kind == ORB.Kind.TECH).size()
-	if not _expect(not is_instance_valid(original) and is_equal_approx(field_room.player_health, 0.72)
+	return _expect(not is_instance_valid(original) and is_equal_approx(field_room.player_health, 0.72)
 		and field_room.research_count == 4 and field_room.weapons.gun == &"shotgun" and field_room.weapons.ammo == 7
 		and field_room.field.holding and is_equal_approx(field_room.field.target.mass, carried_mass) and tech_count == 2,
-		"The transition keeps run state and provides the early tech supplies"):
-		return false
-	await _use_exit(3)
-	return _expect(_game._room_index == 2 and _game._run_route == route and _game._campaign_notice.visible
-		and route.levels[3] in _game._campaign_notice.text, "An unavailable third map leaves the current corridor intact")
+		"The transition keeps run state and provides the early tech supplies")
 
 
 func _check_machinery() -> bool:

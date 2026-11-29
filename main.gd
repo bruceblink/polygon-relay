@@ -8,6 +8,8 @@ const EXIT_RIPPLE := preload("res://exit_ripple.gd")
 const RUN_ROUTE := preload("res://run_route.gd")
 const SKYSCRAPERS := preload("res://skyscrapers.gd")
 const CORRIDOR := preload("res://corridor.gd")
+const SATELLITE := preload("res://satellite.gd")
+const CAMPAIGN_ELEVATOR := preload("res://campaign_elevator.gd")
 const CORRIDOR_MECHANISMS := preload("res://corridor_mechanisms.gd")
 const CAMPAIGN_ENEMIES := preload("res://campaign_enemies.gd")
 const BOOST_PAD := preload("res://boost_pad.gd")
@@ -62,6 +64,7 @@ var _initial_room: INITIAL_ROOM
 var _run_route: RUN_ROUTE
 var _campaign_enemies := CAMPAIGN_ENEMIES.new()
 var _corridor_mechanisms: CORRIDOR_MECHANISMS
+var _campaign_elevator: CAMPAIGN_ELEVATOR
 var _room: Dictionary
 var _room_index := -1
 var _instruction_done := false
@@ -259,6 +262,8 @@ func _advance_campaign() -> void:
 			room = SKYSCRAPERS.room(_run_route.prefers_mirrored_levels)
 		&"corridor":
 			room = CORRIDOR.room(_run_route.prefers_mirrored_levels)
+		&"satellite":
+			room = SATELLITE.room(_run_route.prefers_mirrored_levels)
 	if room.is_empty():
 		_campaign_notice.text = "Level unavailable: %s" % next_level
 		_campaign_notice.show()
@@ -427,6 +432,11 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 		_corridor_mechanisms = CORRIDOR_MECHANISMS.new()
 		_corridor_mechanisms.setup(_terrain, _room)
 		add_child(_corridor_mechanisms)
+	if _room.has("elevator"):
+		var elevator: Array = _room.elevator
+		_campaign_elevator = CAMPAIGN_ELEVATOR.new()
+		_campaign_elevator.setup(elevator[0], elevator[1], elevator[2])
+		add_child(_campaign_elevator)
 	var spawn: Vector2 = _room.spawn
 	_player.respawn(spawn)
 	if campaign:
@@ -442,7 +452,7 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 			_field_training.restore_difficulty_orb()
 		elif campaign:
 			_field_training.restore_campaign_state(campaign_state)
-			_field_training.spawn_campaign_enemies(_room.encounter, _simulation_tick, _room.get("mob_shields", false))
+			_field_training.spawn_campaign_enemies(_room.encounter, _simulation_tick, _room.get("mob_shields", false), _room.direction)
 			_field_training.spawn_campaign_supply(_room)
 	elif _room.has("projectile_lane"):
 		_deflect_training = DEFLECT_TRAINING.new()
@@ -477,6 +487,10 @@ func _close_terrain() -> void:
 		remove_child(_corridor_mechanisms)
 		_corridor_mechanisms.queue_free()
 		_corridor_mechanisms = null
+	if _campaign_elevator != null:
+		remove_child(_campaign_elevator)
+		_campaign_elevator.queue_free()
+		_campaign_elevator = null
 	for pad: BOOST_PAD in _boost_pads:
 		remove_child(pad)
 		pad.queue_free()
@@ -510,10 +524,12 @@ func _add_terrain_rectangle(rect: Rect2) -> void:
 	_terrain.add_child(collision)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if _room_index < 0 or _is_paused or _gun_draft.visible or _opening_exit.visible or _campaign_death_age >= 0.0:
 		return
 	_simulation_tick += 1
+	if _campaign_elevator != null:
+		_campaign_elevator.advance(delta)
 	var right := Input.is_action_pressed(&"walk_right")
 	var down := Input.is_action_pressed(&"crouch")
 	var falling_speed := _player.motion.y

@@ -104,6 +104,19 @@ func encounter(room: Dictionary, depth: int) -> Array[Dictionary]:
 		var second: StringName = room.second_boss_choices.pick_random()
 		if fights_boss and &"isSecondBoss" in _options:
 			roster.append({"kind": second, "at": room.second_boss, "radius": 0.0})
+	elif room.has("laser_boss_areas"):
+		if _difficulty_mode > 1.0 or depth > 1:
+			if randf() < 0.25:
+				roster.append(_next_boss(room.boss_point, tier))
+			else:
+				# 原版每个候选点独立抽样，剩余概率落到最后一个点。
+				var index := 0 if randf() < 0.25 else (1 if randf() < 0.33 else (2 if randf() < 0.5 else 3))
+				var area: Rect2 = room.laser_boss_areas[index]
+				roster.append({"kind": &"laserBoss", "at": area.position + Vector2(randf(), randf()) * area.size, "radius": 0.0})
+			if &"isSecondBoss" in _options:
+				roster.append(_next_boss(room.second_boss, tier))
+		else:
+			roster.append({"kind": &"bossReward", "at": room.boss_point, "radius": 0.0})
 	elif _difficulty_mode > 1.0 or depth > 1:
 		var boss_area: Rect2 = room.boss_area
 		var boss_at := boss_area.position + Vector2(randf() * boss_area.size.x, randf() * boss_area.size.y)

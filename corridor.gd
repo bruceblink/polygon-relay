@@ -1,5 +1,7 @@
 extends RefCounted
 
+const GEOMETRY := preload("res://level_geometry.gd")
+
 const TERRAIN := [
 	Rect2(-6000, 1000, 12000, 3000), Rect2(-6000, -4300, 6020, 1950), Rect2(205, -4300, 15120, 1950),
 	Rect2(-525, -1175, 525, 1450), Rect2(225, -1175, 3000, 1850), Rect2(-3000, -1175, 2525, 1850),
@@ -46,27 +48,27 @@ static func room(reversed: bool) -> Dictionary:
 	var terrain := TERRAIN.duplicate()
 	var blocks := BLOCKS.duplicate()
 	var polygons: Array[PackedVector2Array] = [
-		_polygon(Vector2(-250, 602.5), [-200, 0, 235, 0, 400, 50, 400, 150, -200, 150]),
-		_polygon(Vector2(-3675, -2275), [0, 0, 500, 0, 0, 500]),
-		_polygon(Vector2(13275, -2275), [0, 0, -500, 0, 0, 500]),
-		_polygon(Vector2(3001, -1260), [0, 0, 400, -200, 550, -200, 550, 75, 0, 75]),
-		_polygon(Vector2(4100, -1100), [-625, 0, -600, -60, 600, -60, 625, 0, 600, 60, -600, 60]),
-		_polygon(Vector2(5550, -750), [-625, 0, -600, -60, 600, -60, 625, 0, 600, 60, -600, 60]),
-		_polygon(Vector2(11625, -900), [-525, 0, -500, -50, 500, -50, 525, 0, 500, 50, -500, 50]),
-		_polygon(Vector2(5000, -1935), [-1050, 0, -1000, -90, 1000, -90, 1050, 0, 1000, 90, -1000, 90]),
-		_polygon(Vector2(9000, -1035), [-1050, 0, -1000, -90, 1000, -90, 1050, 0, 1000, 90, -1000, 90]),
-		_polygon(Vector2(5000, -2370), [-1200, 0, -1000, 100, 1000, 100, 1200, 0]),
-		_polygon(Vector2(9000, -2310), [-1200, 0, -1000, 100, 1000, 100, 1200, 0]),
-		_polygon(Vector2(11625, -2310), [-600, 0, -500, 100, 500, 100, 600, 0]),
+		GEOMETRY.polygon_at_centroid(Vector2(-250, 602.5), [-200, 0, 235, 0, 400, 50, 400, 150, -200, 150]),
+		GEOMETRY.polygon_at_centroid(Vector2(-3675, -2275), [0, 0, 500, 0, 0, 500]),
+		GEOMETRY.polygon_at_centroid(Vector2(13275, -2275), [0, 0, -500, 0, 0, 500]),
+		GEOMETRY.polygon_at_centroid(Vector2(3001, -1260), [0, 0, 400, -200, 550, -200, 550, 75, 0, 75]),
+		GEOMETRY.polygon_at_centroid(Vector2(4100, -1100), [-625, 0, -600, -60, 600, -60, 625, 0, 600, 60, -600, 60]),
+		GEOMETRY.polygon_at_centroid(Vector2(5550, -750), [-625, 0, -600, -60, 600, -60, 625, 0, 600, 60, -600, 60]),
+		GEOMETRY.polygon_at_centroid(Vector2(11625, -900), [-525, 0, -500, -50, 500, -50, 525, 0, 500, 50, -500, 50]),
+		GEOMETRY.polygon_at_centroid(Vector2(5000, -1935), [-1050, 0, -1000, -90, 1000, -90, 1050, 0, 1000, 90, -1000, 90]),
+		GEOMETRY.polygon_at_centroid(Vector2(9000, -1035), [-1050, 0, -1000, -90, 1000, -90, 1050, 0, 1000, 90, -1000, 90]),
+		GEOMETRY.polygon_at_centroid(Vector2(5000, -2370), [-1200, 0, -1000, 100, 1000, 100, 1200, 0]),
+		GEOMETRY.polygon_at_centroid(Vector2(9000, -2310), [-1200, 0, -1000, 100, 1000, 100, 1200, 0]),
+		GEOMETRY.polygon_at_centroid(Vector2(11625, -2310), [-600, 0, -500, 100, 500, 100, 600, 0]),
 	]
 	var reverse_exit_bottom := polygons[0][0].y - 505.0
 	for x in [-1900, -800, 1000, 2100]:
-		polygons.append(_polygon(Vector2(x, 675), [-350, 0, -250, 100, 250, 100, 350, 0]))
-		polygons.append(_polygon(Vector2(x, -1450), [-400, -40, -350, -90, 350, -90, 400, -40, 400, 40, 350, 90, -350, 90, -400, 40]))
-		polygons.append(_polygon(Vector2(x, -2350), [-450, 0, -350, 100, 350, 100, 450, 0]))
+		polygons.append(GEOMETRY.polygon_at_centroid(Vector2(x, 675), [-350, 0, -250, 100, 250, 100, 350, 0]))
+		polygons.append(GEOMETRY.polygon_at_centroid(Vector2(x, -1450), [-400, -40, -350, -90, 350, -90, 400, -40, 400, 40, 350, 90, -350, 90, -400, 40]))
+		polygons.append(GEOMETRY.polygon_at_centroid(Vector2(x, -2350), [-450, 0, -350, 100, 350, 100, 450, 0]))
 	if reversed:
 		terrain.append(Rect2(14015, -585, 120, 75))
-		polygons.append(_polygon(Vector2(13800, -600), [0, -325, -50, -300, -50, 300, 50, 300, 50, -300]))
+		polygons.append(GEOMETRY.polygon_at_centroid(Vector2(13800, -600), [0, -325, -50, -300, -50, 300, 50, 300, 50, -300]))
 		blocks.push_front(Rect2(13525, -675, 50, 100))
 	else:
 		blocks.push_front(Rect2(-225, 475, 50, 50))
@@ -116,22 +118,3 @@ static func room(reversed: bool) -> Dictionary:
 			[Vector2(13395, -425), 2070.0, PI / 2.0 - 2.35],
 		],
 	}
-
-
-# Matter.js 将地图多边形的面积质心对齐指定坐标。保留原版轮廓和接触边。
-static func _polygon(at: Vector2, coordinates: Array) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for index in range(0, coordinates.size(), 2):
-		points.append(Vector2(coordinates[index], coordinates[index + 1]))
-	var twice_area := 0.0
-	var total := Vector2.ZERO
-	for index in points.size():
-		var start := points[index]
-		var end := points[(index + 1) % points.size()]
-		var area := start.cross(end)
-		twice_area += area
-		total += (start + end) * area
-	var offset := at - total / (3.0 * twice_area)
-	for index in points.size():
-		points[index] += offset
-	return points

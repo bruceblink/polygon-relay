@@ -14,6 +14,7 @@ const MOB_SHIELD := preload("res://mob_shield.gd")
 const REVOLUTION_BOSS := preload("res://revolution_boss.gd")
 const SHIELDING_BOSS := preload("res://shielding_boss.gd")
 const SHOOTER_BOSS := preload("res://shooter_boss.gd")
+const LASER_BOSS := preload("res://laser_boss.gd")
 const ORBITAL := preload("res://orbital_enemy.gd")
 const SPAWNER := preload("res://spawner_enemy.gd")
 const SPRINGER := preload("res://springer_enemy.gd")
@@ -127,8 +128,10 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		block = _spawn_block(spawn.get_center(), _block_shape)
 	for spawn: Rect2 in room.get("dynamic_blocks", []):
 		_spawn_block(spawn.get_center(), _block_rectangle(spawn.size))
+	var friction_blocks: Array = room.get("friction_blocks", [])
 	if room.has("friction_block"):
-		var rect: Rect2 = room.friction_block
+		friction_blocks = [room.friction_block]
+	for rect: Rect2 in friction_blocks:
 		var friction_block := _spawn_block(rect.get_center(), _block_rectangle(rect.size))
 		friction_block.physics_material_override.friction = 0.5
 		friction_block.linear_damp = 1.2
@@ -232,20 +235,19 @@ func spawn_campaign_supply(room: Dictionary) -> void:
 		_spawn_orb(HEAL_ORB.Kind.AMMO, supply + Vector2(-22.0 * room.direction, -50.0), 17.0)
 		if early_supply:
 			_spawn_orb(HEAL_ORB.Kind.TECH, supply, 42.0)
-	if room.has("second_boss_choices") and &"isSecondBoss" in _difficulty_options:
+	if (room.has("second_boss_choices") or room.has("laser_boss_areas")) and &"isSecondBoss" in _difficulty_options:
 		for offset in [-30.0, 30.0]:
 			var ammo_launch := Vector2(randf_range(-7.5, 7.5), randf_range(-12.0, -3.0)) * PLAYER.TICK_RATE
-			_spawn_orb(HEAL_ORB.Kind.AMMO, room.second_boss + Vector2(offset, 0.0), 17.0, ammo_launch)
+			var second_location: Vector2 = room.second_boss * Vector2(room.direction, 1.0)
+			_spawn_orb(HEAL_ORB.Kind.AMMO, second_location + Vector2(offset, 0.0), 17.0, ammo_launch)
 	if &"isFewerResearch" not in _difficulty_options:
-		var roster: Array = room.encounter
-		if room.has("boss_spots"):
-			roster = roster.filter(func(entry: Dictionary) -> bool: return entry.kind != &"bossReward")
+		var roster: Array = room.encounter.filter(func(entry: Dictionary) -> bool: return entry.kind != &"bossReward")
 		var research_at: Vector2 = room.exit + Vector2(50.0, -50.0) if roster.is_empty() else roster.pick_random().at
 		_spawn_orb(HEAL_ORB.Kind.RESEARCH, research_at, 20.0)
 
 
 # 只实例化已复刻的敌种。其他敌人的名称和点位保留给后续实现。
-func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shields_boosted := false) -> void:
+func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shields_boosted := false, direction := 1.0) -> void:
 	var damage_done := DIFFICULTY.damage_done(_difficulty_options)
 	var faster := &"isFasterMobs" in _difficulty_options
 	var accel_scale := 1.1 if _difficulty_mode == 1.0 else minf(6.0, pow(1.024, _levels_cleared * _difficulty_mode))
@@ -281,6 +283,9 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 				radius = 200.0
 			&"shooterBoss":
 				enemy = SHOOTER_BOSS.new()
+			&"laserBoss":
+				enemy = LASER_BOSS.new()
+				tier = 0
 			&"bossReward":
 				_spawn_boss_rewards(entry.at, &"isSecondBoss" in _difficulty_options)
 				continue
@@ -292,6 +297,9 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 			enemy.beam_hit.connect(_hurt_by_beam)
 		elif enemy is SHOOTER_BOSS:
 			enemy.setup_boss(entry.at, _levels_cleared * _difficulty_mode, faster)
+		elif enemy is LASER_BOSS:
+			enemy.setup_laser(entry.at, direction)
+			enemy.beam_hit.connect(_hurt_by_beam.bind(61))
 		else:
 			enemy.setup(entry.at, radius, _levels_cleared)
 		enemy.configure_campaign(_levels_cleared, tier, damage_done, faster, accel_scale)
@@ -305,6 +313,7 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 		if enemy is SHIELDING_BOSS:
 			_shielding_bosses.append(enemy)
 			_attach_campaign_shield(enemy, damage_done, shields_boosted)
+		if enemy is SHIELDING_BOSS or enemy is LASER_BOSS:
 			var distance := enemy.radius + 50.0 + randf() * 200.0
 			if randf() < 0.25 + _levels_cleared * _difficulty_mode * 0.005:
 				_spawn_orbital_ring(enemy, distance, damage_done, faster)
@@ -371,10 +380,10 @@ func _schedule_self_destruct(damage: float) -> void:
 	_self_destruct_ticks = 2
 
 
-func _hurt_by_beam(at: Vector2, damage: float) -> void:
+func _hurt_by_beam(at: Vector2, damage: float, immunity_ticks := 31) -> void:
 	if _hurt_cooldown == 0 and player_health >= 0.0:
 		player_health -= damage * _campaign_defense
-		_hurt_cooldown = 31
+		_hurt_cooldown = immunity_ticks
 		_beam_impacts.append(Vector4(at.x, at.y, damage * 1500.0, 20.0))
 
 
