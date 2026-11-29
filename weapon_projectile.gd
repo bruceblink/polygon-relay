@@ -7,6 +7,7 @@ const BULLET_LAYER := 128
 signal enemy_impact(at: Vector2, damage: float)
 
 var lifetime := 0
+var explosion_radius := 0.0
 var _shape: Shape2D
 var _points := PackedVector2Array()
 var _size := Vector2.ZERO
@@ -26,6 +27,7 @@ func setup(at: Vector2, motion: Vector2, spec: Dictionary, player: PLAYER) -> vo
 	linear_velocity = _incoming
 	rotation = spec.get("angle", motion.angle())
 	lifetime = spec.lifetime
+	explosion_radius = spec.get("explosion_radius", 0.0)
 	_base_damage = spec.get("damage", 0.0)
 	_min_speed = spec.get("min_speed", 0.0) * PLAYER.TICK_RATE
 	_shrink = spec.get("shrink", 1.0)
@@ -50,12 +52,13 @@ func setup(at: Vector2, motion: Vector2, spec: Dictionary, player: PLAYER) -> vo
 		_shape = rectangle
 	else:
 		var radius: float = spec.radius
-		for index in 12:
-			_points.append(Vector2.from_angle(TAU * (index + 0.5) / 12.0) * radius)
+		var sides: int = spec.get("sides", 12)
+		for index in sides:
+			_points.append(Vector2.from_angle(TAU * (index + 0.5) / sides) * radius)
 		var polygon := ConvexPolygonShape2D.new()
 		polygon.points = _points
 		_shape = polygon
-		mass = 3.0 * radius ** 2 * 0.0007
+		mass = spec.get("mass", 3.0 * radius ** 2 * 0.0007)
 		lock_rotation = true
 	var collider := CollisionShape2D.new()
 	collider.shape = _shape
@@ -84,6 +87,9 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 		contacts.append(id)
 		if id in _enemy_contacts or _incoming.length_squared() <= _min_speed ** 2:
 			continue
+		if explosion_radius > 0.0:
+			# 在共同的弹体更新中引爆，避免在物理解算回调里移除刚发生碰撞的弹体。
+			lifetime = 0
 		var relative := (_incoming - state.get_contact_collider_velocity_at_position(index)).length() / PLAYER.TICK_RATE
 		var damage := _base_damage + 0.15 * mass * relative
 		if enemy.hit_by_projectile(damage, _player.position):

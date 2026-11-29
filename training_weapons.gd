@@ -7,16 +7,21 @@ const MISSILE := preload("res://training_missile.gd")
 const STARTER := preload("res://starter_enemy.gd")
 const BLOCK := preload("res://field_block.gd")
 const UNLIMITED_AMMO := -1
+const GRENADE_RADIUS := 15.0
+const GRENADE_SIDES := 16
+const GRENADE_DENSITY := 0.0003
+const GRENADE_SINGLE_SHOT_SCALE := 0.93
 const GUNS := {
 	&"nail gun": {"pack": 27.0, "description": "Fires nails faster as you hold the trigger."},
 	&"shotgun": {"pack": 1.6, "description": "Fires a wide burst of short-range pellets."},
 	&"super balls": {"pack": 4.05, "description": "Fires three balls that bounce and retain energy."},
 	&"wave": {"pack": INF, "description": "Emits expanding waves through solid terrain. Hold fire to stop emitting."},
 	&"missiles": {"pack": 2.3, "description": "Launches homing missiles that can explode when close to a target."},
+	&"grenades": {"pack": 3.2, "description": "Lobs a bouncing projectile that explodes on enemy contact or after a short fuse."},
 }
 
 signal enemy_impact(at: Vector2, damage: float)
-signal missile_blast(at: Vector2, radius: float, damaging: bool)
+signal blast(at: Vector2, radius: float, damaging: bool)
 
 var gun: StringName
 var ammo := 0
@@ -30,7 +35,7 @@ var _nail_start := 0
 var _nail_next := 0.0
 var _flash_ticks := 0
 var _flash_point := Vector2.ZERO
-var _missile_flashes: Array[Vector4] = []
+var _blast_flashes: Array[Vector4] = []
 
 
 func equip(name: StringName) -> void:
@@ -46,20 +51,22 @@ func add_ammo() -> void:
 
 
 # 射击用固定物理步计算冷却。有效开火每次扣一发，空仓尝试有独立冷却。
-func advance(player: PLAYER, fire_pressed: bool, field_pressed: bool) -> bool:
+func advance(player: PLAYER, fire_pressed: bool, field_pressed: bool, enemies: Array[STARTER]) -> bool:
 	_ticks += 1
 	_flash_ticks = maxi(0, _flash_ticks - 1)
-	for index in range(_missile_flashes.size() - 1, -1, -1):
-		var flash := _missile_flashes[index]
+	for index in range(_blast_flashes.size() - 1, -1, -1):
+		var flash := _blast_flashes[index]
 		flash.w -= 1.0
 		if flash.w == 0.0:
-			_missile_flashes.remove_at(index)
+			_blast_flashes.remove_at(index)
 		else:
-			_missile_flashes[index] = flash
+			_blast_flashes[index] = flash
 	for index in range(projectiles.size() - 1, -1, -1):
 		var projectile := projectiles[index]
 		projectile.advance()
 		if projectile.lifetime < 0:
+			if projectile.explosion_radius > 0.0:
+				_explode(projectile.position, projectile.explosion_radius, true, enemies, player.position)
 			projectiles.remove_at(index)
 			remove_child(projectile)
 			projectile.queue_free()
@@ -78,6 +85,8 @@ func advance(player: PLAYER, fire_pressed: bool, field_pressed: bool) -> bool:
 			_fire_shotgun(player)
 		&"super balls":
 			_fire_balls(player)
+		&"grenades":
+			_fire_grenade(player)
 		&"missiles":
 			_ready_tick = _ticks + floori(45.0 / 0.86)
 			var missile := MISSILE.new()
@@ -96,16 +105,18 @@ func advance_missiles(player: PLAYER, enemies: Array[STARTER]) -> void:
 		if not missile.detonated and missile.lifetime >= 0:
 			continue
 		var damaging := missile.detonated or (is_instance_valid(missile.target) and missile.target.health >= 0.01)
-		var radius := missile.blast_radius
-		var at := missile.position
-		if damaging:
-			_missile_flashes.append(Vector4(at.x, at.y, radius, 8.0))
-		_missile_flashes.append(Vector4(at.x, at.y, -(100.0 + 2.0 * radius), 8.0))
-		missile_blast.emit(at, radius, damaging)
-		_damage_blast_targets(at, radius, damaging, enemies, player.position)
+		_explode(missile.position, missile.blast_radius, damaging, enemies, player.position)
 		missiles.remove_at(index)
 		remove_child(missile)
 		missile.queue_free()
+
+
+func _explode(at: Vector2, radius: float, damaging: bool, enemies: Array[STARTER], player_position: Vector2) -> void:
+	if damaging:
+		_blast_flashes.append(Vector4(at.x, at.y, radius, 8.0))
+	_blast_flashes.append(Vector4(at.x, at.y, -(100.0 + 2.0 * radius), 8.0))
+	blast.emit(at, radius, damaging)
+	_damage_blast_targets(at, radius, damaging, enemies, player_position)
 
 
 # 每次命中都会缩小后继目标的伤害和半径。隔着地形时伤害减半。
@@ -189,6 +200,20 @@ func _fire_balls(player: PLAYER) -> void:
 			"friction": 0.0, "angle": player.aim_angle})
 
 
+# 默认配置每次发射一发。下蹲提高初速并延长起爆时间，弹体继承玩家一半的速度。
+func _fire_grenade(player: PLAYER) -> void:
+	# 原版以 0.93 的一发倍率缩小爆炸范围，并用同一倍率换算冷却。
+	var cooldown := 35.0 if player.crouched else 27.0
+	_ready_tick = _ticks + floori(cooldown / GRENADE_SINGLE_SHOT_SCALE)
+	var direction := Vector2.from_angle(player.aim_angle)
+	var speed := 43.0 if player.crouched else 32.0
+	var area := 0.5 * GRENADE_SIDES * GRENADE_RADIUS ** 2 * sin(TAU / GRENADE_SIDES)
+	_spawn(player, player.look_origin() + direction * 30.0, player.motion * 0.5 + direction * speed,
+		{"lifetime": 120 if player.crouched else 80, "radius": GRENADE_RADIUS, "sides": GRENADE_SIDES,
+		"mass": area * GRENADE_DENSITY, "bounce": 0.4, "gravity": 2500.0, "min_speed": 1.0,
+		"explosion_radius": 300.0 * GRENADE_SINGLE_SHOT_SCALE, "angle": player.aim_angle})
+
+
 func _spawn(player: PLAYER, at: Vector2, motion: Vector2, spec: Dictionary) -> void:
 	var projectile := PROJECTILE.new()
 	projectile.setup(at, motion, spec, player)
@@ -200,6 +225,6 @@ func _spawn(player: PLAYER, at: Vector2, motion: Vector2, spec: Dictionary) -> v
 func _draw() -> void:
 	if _flash_ticks > 0:
 		draw_circle(_flash_point, 35.0, Color("#ffbb00"), true, -1.0, true)
-	for flash in _missile_flashes:
+	for flash in _blast_flashes:
 		var color := Color(1.0, 0.098, 0.0, 0.6) if flash.z > 0.0 else Color(0.39, 0.08, 0.0, 0.03)
 		draw_circle(Vector2(flash.x, flash.y), absf(flash.z), color, true, -1.0, true)

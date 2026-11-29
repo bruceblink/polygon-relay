@@ -145,7 +145,7 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		player_health = incoming_health
 		weapons = WEAPONS.new()
 		weapons.enemy_impact.connect(_show_impact)
-		weapons.missile_blast.connect(_on_missile_blast)
+		weapons.blast.connect(_on_blast)
 		add_child(weapons)
 		weapons.wave_terrain = _terrain_polygons(terrain)
 		if _route == null:
@@ -190,7 +190,7 @@ func advance(player: PLAYER, pressed: bool, shoot: bool, simulation_tick: int) -
 	if weapons != null:
 		if _route == null:
 			_restock_training_room()
-		if weapon_choices.is_empty() and weapons.advance(player, shoot, pressed):
+		if weapon_choices.is_empty() and weapons.advance(player, shoot, pressed, enemies):
 			field.drop_on_fire(player)
 		weapons.advance_waves(player, shoot or field.holding, enemies, _blocks)
 		weapons.advance_missiles(player, enemies)
@@ -448,7 +448,7 @@ func _show_impact(at: Vector2, damage: float) -> void:
 
 
 # 爆炸在训练关里推动残骸与补给，也会影响距离过近的玩家。
-func _on_missile_blast(at: Vector2, radius: float, damaging: bool) -> void:
+func _on_blast(at: Vector2, radius: float, damaging: bool) -> void:
 	var strength := sqrt(radius * 0.019) * 1000.0 ** 2 / PLAYER.TICK_RATE
 	var reach := 100.0 + radius * 2.0
 	for block_body in _blocks:
