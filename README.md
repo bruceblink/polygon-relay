@@ -1,6 +1,6 @@
-# Polygon Relay
+# 多边形接力（Polygon Relay）
 
-使用 Godot 和 GDScript 重制的 2D 物理平台游戏。参考 Ross Landgreen 和 n-gon 贡献者的浏览器游戏。本项目保留原版训练关的世界坐标和默认控制，按阶段对照手感、画面和流程。
+“多边形接力”是使用 Godot 和 GDScript 重制的 2D 物理平台游戏。项目英文标识为 Polygon Relay。项目参考 Ross Landgreen 和 n-gon 贡献者的浏览器游戏，保留原版训练关的世界坐标和默认控制，并按阶段对照手感、画面和流程。
 
 ## 运行
 
@@ -9,6 +9,22 @@
 点击 **start** 或中央封面可以进入正式首关 `initial`。往右走到竖井下方，使用力场拾取开局补给。武器球会打开两张选枪卡，研究球提供重抽次数。首关出口的分支和后续关卡仍在开发。
 
 调试默认以窗口模式启动。独立窗口验收使用 `godot --path . --windowed`。
+
+## 本地构建
+
+使用 `/Applications/Godot.app` 中的 Godot 4.7.2。先导入项目并检查脚本，再运行完整回归。
+
+```bash
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --editor --import
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 3
+for test in tests/*.gd; do
+  /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --fixed-fps 60 --script "res://${test#./}"
+done
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --export-pack "macOS Pack" build/PolygonRelay.pck
+/Applications/Godot.app/Contents/MacOS/Godot --headless --main-pack build/PolygonRelay.pck --quit-after 3
+```
+
+当前仓库使用 Godot 编辑器运行和验收。当前可运行版本是 `build/PolygonRelay.pck`，由 Godot 4.7.2 直接启动。macOS 导出模板未安装，因此本机暂不生成独立 `.app`。安装与 Godot 4.7.2 匹配的导出模板后，可以在编辑器的导出面板生成桌面包。
 
 | 操作 | 默认按键 |
 | --- | --- |
