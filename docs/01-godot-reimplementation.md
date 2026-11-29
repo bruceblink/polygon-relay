@@ -79,6 +79,7 @@
 6. 按原版概率为正式关的 Shooter 和 Hopper 生成六边形护盾。核对子弹、爆炸、搬运方块、默认力场与护盾的交互，以及护盾和敌人的移除次序。运行 `res://tests/mob_shield.gd`、无窗口回归和 `git diff --check`，在 Windows 窗口核对护盾破裂。此批的回退范围为单体护盾和相关伤害规则。
 7. 用种子 `59` 接入 Revolution Boss。核对追踪、激光扫过玩家和地形时的行为、三个无敌阈值、死亡和基础奖励。使用 `res://tests/revolution_boss.gd`、Godot 回归和 Windows 窗口验收。回退范围为该首领、玩家位置记录和首领奖励生成。力场与科技的选择界面随各自系统接入。
 8. 用种子 `1` 接入 Shielding Boss。核对初始护盾、受伤重置计时、全关加盾、轨道敌弹、死亡清除护盾和奖励。使用 `res://tests/shielding_boss.gd`、Godot 回归和 Windows 窗口验收。此批可通过对应提交撤销该首领、轨道敌弹和相关护盾规则。
+9. 接入 `corridor` 的正反向路线、地形、传送带、方向按钮、斜向弹射台和方块清除线。核对同一局的关卡切换与装备延续、地图机制和首领候选。使用 `res://tests/corridor.gd`、Godot 全量回归、`git diff --check` 和 Windows 窗口验收。此批可通过对应提交撤销地图和相关交互。
 
 共用出口已接入静止弧线和角色穿过弧线时的波纹。波纹与出口充能分别判定。`res://tests/exit_ripple.gd` 核对触发位置、固定端点、衰减及换关重置。Windows 960×540 窗口确认 Walk 中角色走入出口时，弧线随穿入位置变形。此批的回退范围为出口轮廓和波纹。镜面取样及反馈另行验收。
 
@@ -111,6 +112,8 @@ Shooter 和 Hopper 已接入单体护盾。护盾随敌人移动，抵挡子弹�
 种子 `1` 可在镜像 `skyscrapers` 生成 Shielding Boss。它带有加大的初始护盾，受伤时重置充能，充能完成后为自己和全关符合条件的敌人补盾。轨道弹可伤害玩家，也可被默认力场偏转。达到 40 个方块时，力场仍消除轨道弹，场上方块数量保持不变。首领死亡时清除全关护盾及剩余轨道弹。Windows 960×540 验收将首领和一名普通敌人移到测试平台，调低初始护盾生命值。钉枪破盾后，测试脚本清理残余钉弹并启动原版充能周期，确认第 169 次更新时两者都获得护盾。Godot 已接入延迟锚定，受击位移与原版物理引擎的逐步对照待验收。
 
 无科技的手榴弹已加入选枪池。选枪池现在有六把武器，原版有十二把。手榴弹初始弹药 71 发，能碰地反弹，达到速度阈值后触敌引爆，或在引信到期时爆炸。默认武器使用一发倍率 0.93，爆炸半径为 279 世界单位。`res://tests/grenades.gd` 核对选枪、站立和下蹲发射、反弹及两种引爆方式。对照原版 Matter.js 和 Godot 在 60 步每秒下的水平自由飞行，第 1、10、25 步的位置差均小于 0.0001 世界单位。Windows 960×540 窗口核验了选枪、弹药从 71 减到 70，以及定时爆炸。碰撞轨迹和手榴弹科技效果待核验。此批的回退范围为武器注册、弹体和共用爆炸逻辑。
+
+`corridor` 已接入正式路线。种子 `5` 从西侧进入，种子 `1` 经过 `skyscrapers` 后从东侧进入。反向路线交换出入口并增加入口附近的地形，关内传送带和斜向弹射台仍使用原坐标与方向。固定原版函数和 Matter.js 核对了两种路线的地图形状数量和坡道质心。Godot 测试核对 8 条传送带、2 个方向按钮、4 个斜向弹射台和 4 条方块清除线的布置，并验证换关续接、底部带方向切换、方块弹出、斜向弹射和移除手持方块。Windows 960×540 验收通过 `start` 和 `play` 进入种子 `1`。测试脚本把玩家移到上一关出口、传送带和左按钮，核对实际充能换关、弹药延续、传送带移动和反转。普通敌群、尚未实现的首领、关卡公告字样和逐步物理轨迹仍待对照。
 
 ### 验证和冻结
 
@@ -155,6 +158,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/shooter_enemy.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/mob_shield.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/revolution_boss.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/shielding_boss.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/corridor.gd
 godot --path . --windowed
 git diff --check
 ```

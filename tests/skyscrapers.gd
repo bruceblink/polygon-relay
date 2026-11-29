@@ -96,17 +96,8 @@ func _check_mirrored_transition() -> bool:
 	_game._player.respawn(Vector2(150, 6060))
 	await physics_frame
 	await physics_frame
-	if not _expect(_game._player.position.distance_to(Vector2(0, -3040)) < 55.0,
-		"Falling past the map returns the player to the sky above the entrance"):
-		return false
-	_game._player.respawn(_game._exit_position + Vector2(50, -75))
-	for _tick in 125:
-		await physics_frame
-		if _game._campaign_notice.visible:
-			break
-	return _expect(_game._room_index == 1 and _game._run_route == route and _game._campaign_notice.visible
-		and route.levels[2] in _game._campaign_notice.text,
-		"An unavailable destination is identified without changing the current room or route")
+	return _expect(_game._player.position.distance_to(Vector2(0, -3040)) < 55.0,
+		"Falling past the map returns the player to the sky above the entrance")
 
 
 func _charge_initial_exit() -> void:

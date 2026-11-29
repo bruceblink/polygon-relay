@@ -221,12 +221,24 @@ func spawn_campaign_supply(room: Dictionary) -> void:
 		_spawn_orb(HEAL_ORB.Kind.AMMO, at, 17.0)
 	var supply: Vector2 = room.starting_supply
 	var equipment_delay := int(&"isLateEquipment" in _difficulty_options)
+	var early_supply: bool = room.get("early_supply", false) and (_levels_cleared <= 4 or _difficulty_mode < 2.0)
+	if early_supply and _levels_cleared in [2, 3, 4] and &"isFewerTech" not in _difficulty_options:
+		var tech_launch := Vector2(randf_range(-7.5, 7.5), randf_range(-12.0, -3.0)) * PLAYER.TICK_RATE
+		_spawn_orb(HEAL_ORB.Kind.TECH, supply, 42.0, tech_launch)
 	if weapons.gun == &"" and _levels_cleared >= equipment_delay:
 		_spawn_orb(HEAL_ORB.Kind.WEAPON, supply, 35.0)
 	else:
 		_spawn_orb(HEAL_ORB.Kind.AMMO, supply + Vector2(-22.0 * room.direction, -50.0), 17.0)
+		if early_supply:
+			_spawn_orb(HEAL_ORB.Kind.TECH, supply, 42.0)
+	if room.has("second_boss_choices") and &"isSecondBoss" in _difficulty_options:
+		for offset in [-30.0, 30.0]:
+			var ammo_launch := Vector2(randf_range(-7.5, 7.5), randf_range(-12.0, -3.0)) * PLAYER.TICK_RATE
+			_spawn_orb(HEAL_ORB.Kind.AMMO, room.second_boss + Vector2(offset, 0.0), 17.0, ammo_launch)
 	if &"isFewerResearch" not in _difficulty_options:
 		var roster: Array = room.encounter
+		if room.has("boss_spots"):
+			roster = roster.filter(func(entry: Dictionary) -> bool: return entry.kind != &"bossReward")
 		var research_at: Vector2 = room.exit + Vector2(50.0, -50.0) if roster.is_empty() else roster.pick_random().at
 		_spawn_orb(HEAL_ORB.Kind.RESEARCH, research_at, 20.0)
 
@@ -266,6 +278,9 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 			&"shieldingBoss":
 				enemy = SHIELDING_BOSS.new()
 				radius = 200.0
+			&"bossReward":
+				_spawn_boss_rewards(entry.at, &"isSecondBoss" in _difficulty_options)
+				continue
 			_:
 				continue
 		if enemy is REVOLUTION_BOSS:

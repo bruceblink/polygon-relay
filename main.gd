@@ -7,6 +7,8 @@ const INITIAL_ROOM := preload("res://initial_room.gd")
 const EXIT_RIPPLE := preload("res://exit_ripple.gd")
 const RUN_ROUTE := preload("res://run_route.gd")
 const SKYSCRAPERS := preload("res://skyscrapers.gd")
+const CORRIDOR := preload("res://corridor.gd")
+const CORRIDOR_MECHANISMS := preload("res://corridor_mechanisms.gd")
 const CAMPAIGN_ENEMIES := preload("res://campaign_enemies.gd")
 const BOOST_PAD := preload("res://boost_pad.gd")
 const FIELD_TRAINING := preload("res://field_training.gd")
@@ -59,6 +61,7 @@ var _deflect_training: DEFLECT_TRAINING
 var _initial_room: INITIAL_ROOM
 var _run_route: RUN_ROUTE
 var _campaign_enemies := CAMPAIGN_ENEMIES.new()
+var _corridor_mechanisms: CORRIDOR_MECHANISMS
 var _room: Dictionary
 var _room_index := -1
 var _instruction_done := false
@@ -250,7 +253,13 @@ func _start_campaign(seed_text: String = "") -> void:
 func _advance_campaign() -> void:
 	var next_index := _room_index + 1
 	var next_level := _run_route.levels[next_index]
-	if next_level != &"skyscrapers":
+	var room: Dictionary
+	match next_level:
+		&"skyscrapers":
+			room = SKYSCRAPERS.room(_run_route.prefers_mirrored_levels)
+		&"corridor":
+			room = CORRIDOR.room(_run_route.prefers_mirrored_levels)
+	if room.is_empty():
 		_campaign_notice.text = "Level unavailable: %s" % next_level
 		_campaign_notice.show()
 		_exit_ticks = 0
@@ -258,7 +267,6 @@ func _advance_campaign() -> void:
 		get_tree().paused = false
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 		return
-	var room := SKYSCRAPERS.room(_run_route.prefers_mirrored_levels)
 	_campaign_enemies.advance_pool()
 	room.encounter = _campaign_enemies.encounter(room, next_index)
 	_set_up_room(next_index, room, true)
@@ -402,6 +410,10 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 			_add_terrain_rectangle(TUTORIAL.EXIT_ROOF)
 	for rect: Rect2 in _room.terrain:
 		_add_terrain_rectangle(rect)
+	for points: PackedVector2Array in _room.get("terrain_polygons", []):
+		var polygon := CollisionPolygon2D.new()
+		polygon.polygon = points
+		_terrain.add_child(polygon)
 	for entry: Array in _room.get("boosts", []):
 		var pad := BOOST_PAD.new()
 		pad.setup(_terrain, entry[0], entry[1], entry[2])
@@ -411,6 +423,10 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 		var base := CollisionPolygon2D.new()
 		base.polygon = PackedVector2Array(_room.base)
 		_terrain.add_child(base)
+	if _room.has("belts"):
+		_corridor_mechanisms = CORRIDOR_MECHANISMS.new()
+		_corridor_mechanisms.setup(_terrain, _room)
+		add_child(_corridor_mechanisms)
 	var spawn: Vector2 = _room.spawn
 	_player.respawn(spawn)
 	if campaign:
@@ -457,6 +473,10 @@ func _close_terrain() -> void:
 	_difficulty_menu.hide()
 	_opening_exit.hide()
 	_campaign_notice.hide()
+	if _corridor_mechanisms != null:
+		remove_child(_corridor_mechanisms)
+		_corridor_mechanisms.queue_free()
+		_corridor_mechanisms = null
 	for pad: BOOST_PAD in _boost_pads:
 		remove_child(pad)
 		pad.queue_free()
@@ -501,11 +521,13 @@ func _physics_process(_delta: float) -> void:
 		down, Input.is_action_pressed(&"jump"),
 		_jump_queued or Input.is_action_just_pressed(&"jump"))
 	_jump_queued = false
+	if _corridor_mechanisms != null:
+		_corridor_mechanisms.move_riders(_player, _field_training, _simulation_tick)
 	for pad: BOOST_PAD in _boost_pads:
 		pad.advance(_player, down, falling_speed)
 	if _room.get("fall_mode") == &"start":
 		_recover_campaign_fall()
-	elif _player.look_origin().y > TUTORIAL.FALL_HEIGHT:
+	elif _player.look_origin().y > (6000.0 if _room.get("fall_mode") == &"campaign_default" else TUTORIAL.FALL_HEIGHT):
 		_player.respawn(_room.spawn)
 		_camera.position = _room.spawn
 	if _run_route == null and not _instruction_done:
@@ -518,6 +540,8 @@ func _physics_process(_delta: float) -> void:
 			var fire_pressed := Input.is_action_pressed(&"fire_gun") or _fire_queued
 			_fire_queued = false
 			_field_training.advance(_player, field_pressed, fire_pressed, _simulation_tick)
+			if _corridor_mechanisms != null:
+				_corridor_mechanisms.clear_blocks(_player, _field_training)
 			if _run_route != null and _field_training.player_health < 0.0:
 				_field_training.player_health = 0.0
 				_campaign_notice.hide()
@@ -728,6 +752,8 @@ func _draw() -> void:
 			draw_rect(TUTORIAL.EXIT_ROOF, TERRAIN_COLOR)
 	for rect: Rect2 in _room.terrain:
 		draw_rect(rect, TERRAIN_COLOR)
+	for points: PackedVector2Array in _room.get("terrain_polygons", []):
+		draw_colored_polygon(points, TERRAIN_COLOR)
 	if _room.has("base"):
 		draw_colored_polygon(PackedVector2Array(_room.base), TERRAIN_COLOR)
 	if _run_route != null:
@@ -757,6 +783,8 @@ func _draw_foreground() -> void:
 		_foreground.draw_rect(_room.room, Color(0.0, 1.0, 1.0, 0.05))
 	for entry: Array in _room.get("foreground", []):
 		_foreground.draw_rect(entry[0], entry[1])
+	for points: PackedVector2Array in _room.get("shadows", []):
+		_foreground.draw_colored_polygon(points, Color(0, 0.0196, 0.0392, 0.06))
 	if _initial_room != null:
 		_initial_room.draw_foreground(_foreground)
 	if _room.has("projectile_lane"):

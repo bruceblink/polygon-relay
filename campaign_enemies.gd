@@ -92,8 +92,19 @@ func encounter(room: Dictionary, depth: int) -> Array[Dictionary]:
 			var offset := Vector2(index * radius * 2.5 + roundf(randf_range(-10.0, 10.0)), roundf(randf_range(-10.0, 10.0)))
 			roster.append({"kind": _pick_list.pick_random(), "at": at + offset, "radius": radius})
 
-	if _difficulty_mode > 1.0 or depth > 1:
-		var tier: int = _depth_tiers[mini(depth, _depth_tiers.size() - 1)]
+	var tier: int = _depth_tiers[mini(depth, _depth_tiers.size() - 1)]
+	if room.has("boss_spots"):
+		var boss_at: Vector2 = room.boss_spots.pick_random()
+		var choices: Array = room.boss_choices[2 if depth > 7 else (1 if depth > 3 else 0)]
+		var fights_boss := _difficulty_mode > 1.0 or depth > 1
+		if fights_boss:
+			roster.append({"kind": choices.pick_random(), "at": boss_at, "radius": 0.0})
+		else:
+			roster.append({"kind": &"bossReward", "at": boss_at, "radius": 0.0})
+		var second: StringName = room.second_boss_choices.pick_random()
+		if fights_boss and &"isSecondBoss" in _options:
+			roster.append({"kind": second, "at": room.second_boss, "radius": 0.0})
+	elif _difficulty_mode > 1.0 or depth > 1:
 		var boss_area: Rect2 = room.boss_area
 		var boss_at := boss_area.position + Vector2(randf() * boss_area.size.x, randf() * boss_area.size.y)
 		roster.append(_next_boss(boss_at, tier))

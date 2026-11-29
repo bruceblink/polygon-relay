@@ -36,6 +36,7 @@ var _step_size := 0.0
 var _step_phase := 0.0
 var _position_history := PackedVector2Array()
 var _history_index := 0
+var _conveyor_speed := 0.0
 
 
 func _ready() -> void:
@@ -74,6 +75,7 @@ func respawn(at: Vector2) -> void:
 	_look_height = 70.0
 	_step_size = 0.0
 	_step_phase = 0.0
+	_conveyor_speed = 0.0
 
 
 # 换关清空追踪记录。关内从高空返回时仍保留原来的路线。
@@ -85,6 +87,12 @@ func reset_position_history() -> void:
 
 func position_steps_ago(ticks: int) -> Vector2:
 	return _position_history[posmod(_history_index - ticks, HISTORY_TICKS)]
+
+
+func ride_conveyor(speed: float, acceleration: float) -> void:
+	_conveyor_speed = speed
+	if (speed - motion.x) * signf(speed) > 0.0:
+		motion.x += signf(speed) * acceleration / TICK_RATE ** 2
 
 
 func launch_from_boost(per_tick: Vector2) -> void:
@@ -119,10 +127,14 @@ func advance(left: bool, right: bool, down: bool, up: bool, jump_pressed: bool) 
 		_hard_landing_ticks = maxi(_hard_landing_ticks - 1, 0)
 		if direction == 0:
 			motion *= 0.92
+			motion.x += _conveyor_speed * 0.08
 		else:
-			acceleration.x = direction * ACCELERATION * mass_ratio * (1.5 if motion.x * direction < 2.0 else 1.0)
-		if absf(motion.x) > 4.0:
-			motion *= 0.65 if crouched else 0.89
+			var relative_speed := motion.x - _conveyor_speed
+			acceleration.x = direction * ACCELERATION * mass_ratio * (1.5 if relative_speed * direction < 2.0 else 1.0)
+		if absf(motion.x - _conveyor_speed) > 4.0:
+			var stopping := 0.65 if crouched else 0.89
+			motion *= stopping
+			motion.x += _conveyor_speed * (1.0 - stopping)
 	else:
 		if crouched and _head_is_clear():
 			_set_crouched(false)
@@ -154,6 +166,7 @@ func advance(left: bool, right: bool, down: bool, up: bool, jump_pressed: bool) 
 	elif was_grounded and not grounded:
 		_hard_landing_ticks = 0
 	motion = velocity / TICK_RATE
+	_conveyor_speed = 0.0
 	_update_pose()
 	if not _position_history.is_empty():
 		_history_index = (_history_index + 1) % HISTORY_TICKS
