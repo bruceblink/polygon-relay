@@ -7,6 +7,7 @@ const BLOCK := preload("res://field_block.gd")
 const STARTER := preload("res://starter_enemy.gd")
 const SPINNER := preload("res://spinner_enemy.gd")
 const HOPPER := preload("res://hopper_enemy.gd")
+const EXPLODER := preload("res://exploder_enemy.gd")
 const SPAWNER := preload("res://spawner_enemy.gd")
 const SPRINGER := preload("res://springer_enemy.gd")
 const PLAYER := preload("res://player.gd")
@@ -71,6 +72,9 @@ var _heal_flash := 0
 var _heal_display := 0
 var _heal_amount := 0
 var _levels_cleared := 0
+var _campaign_defense := 1.0
+var _self_destruct_ticks := 0
+var _self_destruct_damage := 0.0
 
 
 func block_completes_instruction() -> bool:
@@ -208,11 +212,56 @@ func spawn_campaign_supply(room: Dictionary) -> void:
 	else:
 		_spawn_orb(HEAL_ORB.Kind.AMMO, supply + Vector2(-22.0 * room.direction, -50.0), 17.0)
 	if &"isFewerResearch" not in _difficulty_options:
-		_spawn_orb(HEAL_ORB.Kind.RESEARCH, room.exit + Vector2(50.0, -50.0), 20.0)
+		var roster: Array = room.encounter
+		var research_at: Vector2 = room.exit + Vector2(50.0, -50.0) if roster.is_empty() else roster.pick_random().at
+		_spawn_orb(HEAL_ORB.Kind.RESEARCH, research_at, 20.0)
+
+
+# 只实例化已复刻的敌种。其他敌人的名称和点位保留给后续实现。
+func spawn_campaign_enemies(roster: Array[Dictionary]) -> void:
+	var damage_done := DIFFICULTY.damage_done(_difficulty_options)
+	var faster := &"isFasterMobs" in _difficulty_options
+	var accel_scale := 1.1 if _difficulty_mode == 1.0 else minf(6.0, pow(1.024, _levels_cleared * _difficulty_mode))
+	_campaign_defense = DIFFICULTY.damage_taken(_difficulty_options)
+	for entry: Dictionary in roster:
+		var enemy: STARTER
+		var radius: float = entry.radius
+		var tier := 1
+		match entry.kind:
+			&"starter":
+				enemy = STARTER.new()
+				tier = 0
+				if radius == 0.0:
+					radius = floorf(15.0 + 20.0 * randf())
+			&"hopper":
+				enemy = HOPPER.new()
+				if radius == 0.0:
+					radius = 35.0 + ceilf(randf() * 30.0)
+			&"exploder":
+				enemy = EXPLODER.new()
+				if radius == 0.0:
+					radius = 40.0 + ceilf(randf() * 50.0)
+			_:
+				continue
+		enemy.setup(entry.at, radius, _levels_cleared)
+		enemy.configure_campaign(_levels_cleared, tier, damage_done, faster, accel_scale)
+		if enemy is EXPLODER:
+			enemy.self_destructed.connect(_schedule_self_destruct)
+		add_child(enemy)
+		enemies.append(enemy)
+
+
+func _schedule_self_destruct(damage: float) -> void:
+	_self_destruct_damage = damage
+	_self_destruct_ticks = 2
 
 
 func advance(player: PLAYER, pressed: bool, shoot: bool, simulation_tick: int) -> void:
 	_hurt_cooldown = maxi(0, _hurt_cooldown - 1)
+	if _self_destruct_ticks > 0:
+		_self_destruct_ticks -= 1
+		if _self_destruct_ticks == 0:
+			player_health -= _self_destruct_damage * _campaign_defense
 	for index in range(enemies.size() - 1, -1, -1):
 		var enemy := enemies[index]
 		if enemy.health < 0.01:
@@ -462,7 +511,7 @@ func _update_player_contact(player: PLAYER) -> void:
 		enemy.notice(player.position)
 		player.motion += away
 		enemy.linear_velocity -= away * PLAYER.TICK_RATE
-		player_health -= enemy.hit_player()
+		player_health -= enemy.hit_player() * _campaign_defense
 		_hurt_cooldown = 31
 		break
 
@@ -510,7 +559,8 @@ func _on_blast(at: Vector2, radius: float, damaging: bool) -> void:
 	if _hurt_cooldown == 0 and distance < reach:
 		_player.motion += at.direction_to(_player.position) * strength / PLAYER.TICK_RATE * (0.013 if distance < radius else 0.005)
 		if damaging and distance < radius:
-			player_health -= 0.05 * 0.25 * _levels_cleared
+			var scale := 0.25 if _route == null else 0.5 * _campaign_defense
+			player_health -= 0.05 * scale * _levels_cleared
 
 
 func _push_from_blast(body: RigidBody2D, at: Vector2, radius: float, reach: float,

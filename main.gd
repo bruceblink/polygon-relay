@@ -7,6 +7,7 @@ const INITIAL_ROOM := preload("res://initial_room.gd")
 const EXIT_RIPPLE := preload("res://exit_ripple.gd")
 const RUN_ROUTE := preload("res://run_route.gd")
 const SKYSCRAPERS := preload("res://skyscrapers.gd")
+const CAMPAIGN_ENEMIES := preload("res://campaign_enemies.gd")
 const BOOST_PAD := preload("res://boost_pad.gd")
 const FIELD_TRAINING := preload("res://field_training.gd")
 const DEFLECT_TRAINING := preload("res://deflect_training.gd")
@@ -19,6 +20,8 @@ const TERRAIN_COLOR := Color("#444444")
 const EXIT_TICKS := 88
 const TRAINING_FADE_SECONDS := 3.0
 const TRAINING_RETURN_SECONDS := 6.0
+const CAMPAIGN_DEATH_FADE_SECONDS := 3.0
+const CAMPAIGN_DEATH_RETURN_SECONDS := 5.0
 const WALK_HINT := "exit through the blue door"
 const HOLD_HINTS := [
 	"activate your field with Space or right mouse",
@@ -55,12 +58,14 @@ var _field_training: FIELD_TRAINING
 var _deflect_training: DEFLECT_TRAINING
 var _initial_room: INITIAL_ROOM
 var _run_route: RUN_ROUTE
+var _campaign_enemies := CAMPAIGN_ENEMIES.new()
 var _room: Dictionary
 var _room_index := -1
 var _instruction_done := false
 var _field_instruction := 0
 var _is_paused := false
 var _training_finish_age := -1.0
+var _campaign_death_age := -1.0
 var _exit_ticks := 0
 var _simulation_tick := 600
 var _edge_zoom := 1.0
@@ -181,7 +186,7 @@ func _input(event: InputEvent) -> void:
 		_cursor = event.position
 	if event.is_echo():
 		return
-	if _training_finish_age >= 0.0:
+	if _training_finish_age >= 0.0 or _campaign_death_age >= 0.0:
 		return
 	if _opening_exit.visible:
 		return
@@ -226,6 +231,7 @@ func _show_title() -> void:
 	_run_route = null
 	_room_index = -1
 	_training_finish_age = -1.0
+	_campaign_death_age = -1.0
 	_title.show()
 	_player.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -236,6 +242,7 @@ func _start_campaign(seed_text: String = "") -> void:
 	if seed_text.is_empty():
 		seed_text = str(floori(Time.get_unix_time_from_system() * 1000.0) % 100000)
 	_run_route = RUN_ROUTE.new(seed_text, randf())
+	_campaign_enemies.reset_spawn_order(_run_route, _difficulty_options)
 	_set_up_room(0, INITIAL_ROOM.ROOM, false, true)
 
 
@@ -251,7 +258,10 @@ func _advance_campaign() -> void:
 		get_tree().paused = false
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 		return
-	_set_up_room(next_index, SKYSCRAPERS.room(_run_route.prefers_mirrored_levels), true)
+	var room := SKYSCRAPERS.room(_run_route.prefers_mirrored_levels)
+	_campaign_enemies.advance_pool()
+	room.encounter = _campaign_enemies.encounter(room, next_index)
+	_set_up_room(next_index, room, true)
 
 
 func _campaign_exit_reached() -> void:
@@ -333,6 +343,12 @@ func _confirm_difficulty(selected: Array[StringName]) -> void:
 	if not _save_gameplay_setting("difficulty_options", normalized):
 		_difficulty_menu.show_save_error()
 		return
+	var tier_changed := (&"isMobTier23" in _difficulty_options) != (&"isMobTier23" in normalized) \
+		or (&"isMobTier4" in _difficulty_options) != (&"isMobTier4" in normalized)
+	if tier_changed:
+		_campaign_enemies.reset_spawn_order(_run_route, normalized)
+	else:
+		_campaign_enemies.set_options(normalized)
 	_difficulty_options = normalized
 	_field_training.set_difficulty_options(_difficulty_options)
 	_field_training.replace_opening_supply()
@@ -408,6 +424,7 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 			_field_training.restore_difficulty_orb()
 		elif campaign:
 			_field_training.restore_campaign_state(campaign_state)
+			_field_training.spawn_campaign_enemies(_room.encounter)
 			_field_training.spawn_campaign_supply(_room)
 	elif _room.has("projectile_lane"):
 		_deflect_training = DEFLECT_TRAINING.new()
@@ -472,7 +489,7 @@ func _add_terrain_rectangle(rect: Rect2) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if _room_index < 0 or _is_paused or _gun_draft.visible or _opening_exit.visible:
+	if _room_index < 0 or _is_paused or _gun_draft.visible or _opening_exit.visible or _campaign_death_age >= 0.0:
 		return
 	_simulation_tick += 1
 	var right := Input.is_action_pressed(&"walk_right")
@@ -499,6 +516,12 @@ func _physics_process(_delta: float) -> void:
 			var fire_pressed := Input.is_action_pressed(&"fire_gun") or _fire_queued
 			_fire_queued = false
 			_field_training.advance(_player, field_pressed, fire_pressed, _simulation_tick)
+			if _run_route != null and _field_training.player_health < 0.0:
+				_field_training.player_health = 0.0
+				_campaign_notice.hide()
+				_campaign_death_age = 0.0
+				get_tree().paused = true
+				return
 		else:
 			_deflect_training.advance(_player, field_pressed)
 		if _initial_room != null:
@@ -539,6 +562,13 @@ func _recover_campaign_fall() -> void:
 
 func _process(delta: float) -> void:
 	if _room_index < 0:
+		return
+	if _campaign_death_age >= 0.0:
+		_campaign_death_age += delta
+		if _campaign_death_age >= CAMPAIGN_DEATH_RETURN_SECONDS:
+			_show_title()
+		else:
+			_hud.queue_redraw()
 		return
 	# 最后一关通关后淡出，等待原版的结束时间再销毁关卡和显示标题。
 	if _training_finish_age >= 0.0:
@@ -755,6 +785,11 @@ func _arch(origin: Vector2, bottom: float, top_control: float) -> PackedVector2A
 func _draw_hud() -> void:
 	var size := get_viewport_rect().size
 	if _room_index < 0:
+		return
+	if _campaign_death_age >= 0.0:
+		var fade := Color("#e2e9ec")
+		fade.a = 0.9 * minf(1.0, _campaign_death_age / CAMPAIGN_DEATH_FADE_SECONDS)
+		_hud.draw_rect(Rect2(Vector2.ZERO, size), fade)
 		return
 	if _training_finish_age >= 0.0:
 		var fade := Color("#e2e9ec")

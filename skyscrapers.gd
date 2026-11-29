@@ -31,6 +31,12 @@ const FOREGROUND := [
 	[Rect2(3800, -110, 400, 110), Color(0, 0, 0, 0.2)],
 	[Rect2(-250, -300, 450, 300), Color(0, 0, 0, 0.15)],
 ]
+const MOB_SPOTS := [
+	Vector3(-100, -1300, 0), Vector3(1850, -600, 1), Vector3(3200, -100, 1), Vector3(4450, -100, 1),
+	Vector3(2700, -475, 1), Vector3(2650, -975, 0), Vector3(2650, -1550, 0), Vector3(4150, -200, 0),
+	Vector3(1700, -1300, 0), Vector3(1850, -1950, 0), Vector3(2610, -1880, 0), Vector3(3350, -950, 0),
+	Vector3(1690, -2250, 0), Vector3(2200, -600, 0), Vector3(850, -1300, 0), Vector3(-100, -1700, 0),
+]
 
 
 # 保留原版的非种子抽样。镜像关仍从相同坐标表生成。
@@ -74,6 +80,7 @@ static func room(mirrored: bool) -> Dictionary:
 		"fall_mode": &"start", "block_cleanup_y": INF, "block_fall_height": 6000.0,
 		"starting_supply": Vector2(2625 * direction, -1525),
 		"debris_heal": debris_heal, "debris_ammo": debris_ammo,
+		"mob_spots": MOB_SPOTS, "boss_area": Rect2(2800, -2200, 200, 200), "second_boss": Vector2(4000, -1825),
 		"boosts": [
 			[Vector2(525 * direction, 35), 1300.0, 0.0],
 			[Vector2(4700 * direction, 23), 1400.0, -0.15 * direction],

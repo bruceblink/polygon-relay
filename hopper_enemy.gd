@@ -5,6 +5,8 @@ const TARGET_HOP_DELAY := 126
 const HOP_LIFT := sqrt(0.85)
 
 var _target_delay := 0
+var _target_hop_cooldown := TARGET_HOP_DELAY
+var _target_hop_lift := HOP_LIFT
 var _wander_delay := 0
 var _wander_interval := 0.0
 var _touches_terrain := false
@@ -29,6 +31,13 @@ func setup(at: Vector2, size: float, _levels_cleared: int) -> void:
 	_wander_delay = floori(_wander_interval) + 1
 
 
+func configure_campaign(depth: int, tier: int, damage_done: float, faster: bool, accel_scale: float) -> void:
+	super.configure_campaign(depth, tier, damage_done, faster, accel_scale)
+	if faster:
+		_target_hop_cooldown = 51
+		_target_hop_lift = sqrt(1.3)
+
+
 # Hopper 只从地形或可搬运物体起跳。发现玩家后瞄准上次看到的位置。
 func advance(player_position: Vector2) -> void:
 	_target_delay = maxi(0, _target_delay - 1)
@@ -37,9 +46,9 @@ func advance(player_position: Vector2) -> void:
 	var stunned := _update_stun()
 	if not stunned and _touches_terrain:
 		if _recall > 0 and _target_delay == 0:
-			_target_delay = TARGET_HOP_DELAY
+			_target_delay = _target_hop_cooldown
 			var force := position.direction_to(_last_seen) * randf_range(0.05, 0.1)
-			force.y = (force.y - randf_range(0.1, 0.16)) * HOP_LIFT
+			force.y = (force.y - randf_range(0.1, 0.16)) * _target_hop_lift
 			apply_central_impulse(force * mass * FORCE_TO_STEP_SPEED)
 		elif _recall == 0 and _wander_delay == 0:
 			_wander_delay = floori(_wander_interval) + 1

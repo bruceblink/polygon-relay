@@ -35,7 +35,7 @@ func _run() -> void:
 
 
 func _check_real_pickup_and_draft() -> bool:
-	_game._start_campaign("2")
+	_game._start_campaign("3")
 	var room := _game._field_training
 	var player := _game._player
 	await _ticks(15)
@@ -57,7 +57,7 @@ func _check_real_pickup_and_draft() -> bool:
 	Input.action_release(&"field")
 	if not _expect(_game._gun_draft.visible and room.weapon_choices.has(&"nail gun")
 		and room.weapon_choices.has(&"grenades"),
-		"Seed 2 offers nail gun and grenades after real field pickup"):
+		"Seed 3 offers grenades and nail gun after real field pickup"):
 		return false
 	for _tick in 15:
 		await process_frame

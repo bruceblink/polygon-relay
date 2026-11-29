@@ -166,7 +166,7 @@ func _place_in_reach(orb: ORB, offset: float) -> void:
 
 
 func _walk_to_supply() -> bool:
-	_game._start_campaign("9")
+	_game._start_campaign("4")
 	var room := _game._field_training
 	var player := _game._player
 	var first_recovery_tick := 300 + (30 - (_game._simulation_tick + 300) % 30)
@@ -204,7 +204,8 @@ func _walk_to_supply() -> bool:
 		"Normal movement and field input collect a gun that fell through the opening tube"):
 		return false
 	# 对照原版种子流，将抽取范围限制为当前已实现的武器。
-	if not _expect(room.weapon_choices == [&"shotgun", &"super balls"], "The first draw continues the original seeded sequence"):
+	if not _expect(room.weapon_choices == [&"shotgun", &"super balls"],
+		"The first draw uses the source random stream with the available weapon pool"):
 		return false
 	for _tick in 15:
 		await process_frame

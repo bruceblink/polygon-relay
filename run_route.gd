@@ -74,10 +74,14 @@ func random_choice_index(count: int) -> int:
 
 func _shuffled(pool: Array[StringName]) -> Array[StringName]:
 	var shuffled: Array[StringName] = pool.duplicate()
-	# 保留最后一个位置的抽样。短池重复洗牌时会使用接下来的随机数。
-	for index in range(shuffled.size() - 1, -1, -1):
-		var other := random_choice_index(index + 1)
-		var previous := shuffled[index]
-		shuffled[index] = shuffled[other]
-		shuffled[other] = previous
+	shuffle(shuffled)
 	return shuffled
+
+
+# 地图、敌人与选枪共用原版的种子状态。洗牌仍会在最后一个位置抽样。
+func shuffle(values: Array) -> void:
+	for index in range(values.size() - 1, -1, -1):
+		var other := random_choice_index(index + 1)
+		var previous: Variant = values[index]
+		values[index] = values[other]
+		values[other] = previous

@@ -16,6 +16,9 @@ var _alert_ticks := 0
 var _look_range := 0.0
 var _scan_direction := 1.0
 var _damage_scale := 1.0
+var _campaign_combat := false
+var _steering := STEERING
+var _repels := true
 var body_color := Color("#9ccdc6")
 var contact_damage_scale := 0.35 * 0.5
 var leaves_remnant := true
@@ -28,6 +31,14 @@ var _vision_mask := 1
 func setup(at: Vector2, size: float, levels_cleared: int) -> void:
 	_setup_polygon(at, size, 8, 0.0005)
 	_damage_scale = pow(0.2, 0.25 * levels_cleared)
+
+
+func configure_campaign(depth: int, tier: int, damage_done: float, faster: bool, _accel_scale: float) -> void:
+	_campaign_combat = true
+	var base_reduction := 1.0 if tier == 1 and depth < 14 else 0.5 * pow(0.2, 0.25 * depth)
+	_damage_scale = base_reduction * damage_done
+	contact_damage_scale = (0.7 if tier == 1 else 0.35) if depth < 14 else 0.5 * depth
+	_steering = 240000.0 if faster else STEERING
 
 
 func _setup_polygon(at: Vector2, size: float, sides: int, density: float) -> void:
@@ -68,9 +79,9 @@ func advance(player_position: Vector2) -> void:
 		return
 	if _recall > 0:
 		var direction := global_position.direction_to(_last_seen)
-		var multiplier := -1.0 if offset.length_squared() < 400000.0 + radius * radius else 1.0
-		apply_central_force(direction * STEERING * multiplier * mass)
-	else:
+		var multiplier := -1.0 if _repels and offset.length_squared() < 400000.0 + radius * radius else 1.0
+		apply_central_force(direction * _steering * multiplier * mass)
+	elif _uses_vision_cone:
 		# 原版转矩按惯量缩放，各尺寸的敌人用同一角加速度扫描环境。
 		apply_torque(_scan_direction * mass * radius * radius * 0.2)
 	queue_redraw()
@@ -118,7 +129,9 @@ func remember_player(player_position: Vector2) -> void:
 func hit_by_block(block_mass: float, block_velocity: Vector2, relative_velocity: Vector2,
 	player_position: Vector2) -> float:
 	var relative_speed := relative_velocity.length()
-	if health < 0.01 or block_velocity.length_squared() <= 81.0 or relative_speed <= 11.0:
+	var block_min_speed_squared := 36.0 if _campaign_combat else 81.0
+	var relative_min_speed := 9.0 if _campaign_combat else 11.0
+	if health < 0.01 or block_velocity.length_squared() <= block_min_speed_squared or relative_speed <= relative_min_speed:
 		return 0.0
 	var damage := 0.075 * relative_speed * block_mass
 	health -= damage * _damage_scale / sqrt(mass)
@@ -136,7 +149,7 @@ func hit_by_block(block_mass: float, block_velocity: Vector2, relative_velocity:
 func hit_by_projectile(damage: float, player_position: Vector2, notify_nearby: bool = true) -> bool:
 	if health < 0.01:
 		return false
-	health -= damage * 0.5 * _damage_scale / sqrt(mass)
+	health -= damage * _damage_scale * (1.0 if _campaign_combat else 0.5) / sqrt(mass)
 	if health >= 0.01:
 		if notify_nearby:
 			notice(player_position)
