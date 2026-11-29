@@ -21,10 +21,13 @@ for test in tests/*.gd; do
   /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --fixed-fps 60 --script "res://${test#./}"
 done
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --export-pack "macOS Pack" build/PolygonRelay.pck
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --export-debug "macOS Debug" build/PolygonRelay.app
 /Applications/Godot.app/Contents/MacOS/Godot --headless --main-pack build/PolygonRelay.pck --quit-after 3
 ```
 
-当前仓库使用 Godot 编辑器运行和验收。当前可运行版本是 `build/PolygonRelay.pck`，由 Godot 4.7.2 直接启动。macOS 导出模板未安装，因此本机暂不生成独立 `.app`。安装与 Godot 4.7.2 匹配的导出模板后，可以在编辑器的导出面板生成桌面包。
+Godot 4.7.2 标准导出模板已安装到 `~/Library/Application Support/Godot/export_templates/4.7.2.stable/`。模板包含 macOS、Windows、Linux、Web、Android 和 iOS。项目已启用 `rendering/textures/vram_compression/import_etc2_astc=true`，因此 macOS Universal 导出可以通过纹理格式检查。
+
+当前可运行产物包括资源包 `build/PolygonRelay.pck` 和 macOS Universal Debug 应用 `build/PolygonRelay.app`。应用主程序同时包含 arm64 和 x86_64 架构。应用导出使用未签名的本地调试配置，分发前需要配置 Apple 签名和公证。
 
 | 操作 | 默认按键 |
 | --- | --- |
