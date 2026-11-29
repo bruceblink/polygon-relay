@@ -6,6 +6,8 @@ const TUTORIAL := preload("res://tutorial.gd")
 const INITIAL_ROOM := preload("res://initial_room.gd")
 const EXIT_RIPPLE := preload("res://exit_ripple.gd")
 const RUN_ROUTE := preload("res://run_route.gd")
+const SKYSCRAPERS := preload("res://skyscrapers.gd")
+const BOOST_PAD := preload("res://boost_pad.gd")
 const FIELD_TRAINING := preload("res://field_training.gd")
 const DEFLECT_TRAINING := preload("res://deflect_training.gd")
 const WEAPONS := preload("res://training_weapons.gd")
@@ -44,6 +46,10 @@ var _foreground := Node2D.new()
 var _gun_draft := CenterContainer.new()
 var _gun_cards := VBoxContainer.new()
 var _difficulty_menu := DIFFICULTY_MENU.new()
+var _opening_exit := CenterContainer.new()
+var _opening_exit_cards := VBoxContainer.new()
+var _campaign_notice := Label.new()
+var _boost_pads: Array[BOOST_PAD] = []
 var _terrain: StaticBody2D
 var _field_training: FIELD_TRAINING
 var _deflect_training: DEFLECT_TRAINING
@@ -72,6 +78,7 @@ var _health_bar_age := 1.0
 var _entrance_outline: PackedVector2Array
 var _exit_ripple: EXIT_RIPPLE
 var _exit_position := Vector2.ZERO
+var _fall_slow_ticks := 0
 var _settings_path := "user://settings.cfg"
 var _difficulty_options: Array[StringName] = DIFFICULTY_OPTIONS.defaults()
 var _training_attempted := false
@@ -126,6 +133,26 @@ func _render_setup() -> void:
 	_difficulty_menu.hide()
 	_difficulty_menu.confirmed.connect(_confirm_difficulty)
 	_difficulty_menu.canceled.connect(_cancel_difficulty)
+	ui.add_child(_opening_exit)
+	_opening_exit.mouse_filter = Control.MOUSE_FILTER_STOP
+	_opening_exit.add_child(_opening_exit_cards)
+	_opening_exit_cards.add_theme_constant_override("separation", 12)
+	for entry: Array in [
+		["training", "Begin the tutorial where you learn how to use the field and guns.", _load_room.bind(0)],
+		["play", "Begin the standard game and progress through 13 levels to the final boss.", _advance_campaign],
+	]:
+		var card := Button.new()
+		card.text = "%s\n\n%s" % [entry[0], entry[1]]
+		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_style_gun_card(card, 18)
+		_opening_exit_cards.add_child(card)
+		card.pressed.connect(entry[2])
+	_opening_exit.hide()
+	ui.add_child(_campaign_notice)
+	_campaign_notice.add_theme_font_override("font", HUD_FONT)
+	_campaign_notice.add_theme_color_override("font_color", Color("#222222"))
+	_campaign_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_campaign_notice.hide()
 	_title.start_requested.connect(_start_campaign)
 	_title.training_requested.connect(_load_room)
 	_hud.draw.connect(_draw_hud)
@@ -156,6 +183,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if _training_finish_age >= 0.0:
 		return
+	if _opening_exit.visible:
+		return
 	if _difficulty_menu.visible:
 		if event.is_action_pressed(&"ui_cancel"):
 			_cancel_difficulty()
@@ -172,7 +201,7 @@ func _input(event: InputEvent) -> void:
 			_jump_queued = true
 		elif not _instruction_done and event.is_action_pressed(&"walk_right"):
 			_update_instruction(true)
-		if (_initial_room != null or _room.has("field_lesson")) and event.is_action_pressed(&"field"):
+		if (_run_route != null or _room.has("field_lesson")) and event.is_action_pressed(&"field"):
 			_field_queued = true
 		if _has_active_weapons() and event.is_action_pressed(&"fire_gun"):
 			_fire_queued = true
@@ -208,6 +237,33 @@ func _start_campaign(seed_text: String = "") -> void:
 		seed_text = str(floori(Time.get_unix_time_from_system() * 1000.0) % 100000)
 	_run_route = RUN_ROUTE.new(seed_text, randf())
 	_set_up_room(0, INITIAL_ROOM.ROOM, false, true)
+
+
+# 只有已实现的路线目的地可以加载。缺少地图时保留当前关和路线位置。
+func _advance_campaign() -> void:
+	var next_index := _room_index + 1
+	var next_level := _run_route.levels[next_index]
+	if next_level != &"skyscrapers":
+		_campaign_notice.text = "Level unavailable: %s" % next_level
+		_campaign_notice.show()
+		_exit_ticks = 0
+		_opening_exit.hide()
+		get_tree().paused = false
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		return
+	_set_up_room(next_index, SKYSCRAPERS.room(_run_route.prefers_mirrored_levels), true)
+
+
+func _campaign_exit_reached() -> void:
+	if _initial_room != null and not _training_attempted and _field_training.player_health > 0.0 \
+		and _field_training.weapons.gun == &"":
+		_exit_ticks = 0
+		get_tree().paused = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_opening_exit.show()
+		_hud.queue_redraw()
+	else:
+		_advance_campaign()
 
 
 func _load_gameplay_settings() -> void:
@@ -296,6 +352,8 @@ func _load_room(index: int, advancing: bool = false) -> void:
 func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool = false) -> void:
 	get_tree().paused = false
 	var incoming_health := _field_training.player_health if advancing and is_instance_valid(_field_training) else 0.25
+	var campaign := _run_route != null
+	var campaign_state := _field_training.campaign_state() if campaign and advancing else {}
 	_close_terrain()
 	_room_index = index
 	_room = room
@@ -306,9 +364,13 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 	_field_queued = false
 	_fire_queued = false
 	_exit_ticks = 0
+	_fall_slow_ticks = 0
 	_edge_zoom = 1.0
-	_zoom_scale = 1000.0 if initial else TUTORIAL.ZOOM_SCALE
-	_zoom_transition_ticks = 120 if initial else 0
+	if initial:
+		_zoom_scale = 1000.0
+	elif not campaign:
+		_zoom_scale = TUTORIAL.ZOOM_SCALE
+	_zoom_transition_ticks = 120 if campaign else 0
 	_health_bar_target = 0.0
 	_health_bar_from = 0.0
 	_health_bar_width = 0.0
@@ -317,26 +379,36 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 
 	_terrain = StaticBody2D.new()
 	add_child(_terrain)
-	if not initial:
+	if not campaign:
 		_add_terrain_rectangle(TUTORIAL.LEFT_WALL)
 		_add_terrain_rectangle(_room.get("right_wall", TUTORIAL.RIGHT_WALL))
 		if not _room.get("open_exit_roof", false):
 			_add_terrain_rectangle(TUTORIAL.EXIT_ROOF)
 	for rect: Rect2 in _room.terrain:
 		_add_terrain_rectangle(rect)
+	for entry: Array in _room.get("boosts", []):
+		var pad := BOOST_PAD.new()
+		pad.setup(_terrain, entry[0], entry[1], entry[2])
+		add_child(pad)
+		_boost_pads.append(pad)
 	if _room.has("base"):
 		var base := CollisionPolygon2D.new()
 		base.polygon = PackedVector2Array(_room.base)
 		_terrain.add_child(base)
 	var spawn: Vector2 = _room.spawn
-	if initial or (_room.has("field_lesson") and not _room.has("projectile_lane")):
+	_player.respawn(spawn)
+	if campaign or (_room.has("field_lesson") and not _room.has("projectile_lane")):
 		_field_training = FIELD_TRAINING.new()
 		add_child(_field_training)
-		_field_training.setup(_room, _terrain, _player, int(advancing), incoming_health, _run_route)
+		_field_training.setup(_room, _terrain, _player, index if campaign else int(advancing), incoming_health, _run_route)
+		if campaign:
+			_field_training.set_difficulty_options(_difficulty_options)
 		if initial:
 			_field_training.difficulty_requested.connect(_open_difficulty_menu)
-			_field_training.set_difficulty_options(_difficulty_options)
 			_field_training.restore_difficulty_orb()
+		elif campaign:
+			_field_training.restore_campaign_state(campaign_state)
+			_field_training.spawn_campaign_supply(_room)
 	elif _room.has("projectile_lane"):
 		_deflect_training = DEFLECT_TRAINING.new()
 		add_child(_deflect_training)
@@ -344,7 +416,6 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 	_entrance_outline = _arch(spawn + Vector2(-50.0, 20.0), 30.0, 170.0)
 	_exit_position = _room.get("exit", TUTORIAL.EXIT)
 	_exit_ripple = EXIT_RIPPLE.new(_exit_position, _room.get("exit_bottom", 20.0))
-	_player.respawn(spawn)
 	if initial:
 		_initial_room = INITIAL_ROOM.new()
 		_initial_room.player = _player
@@ -358,13 +429,19 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 		_deflect_training.field.position_meter(_player.look_origin())
 	_title.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	RenderingServer.set_default_clear_color(WORLD_COLOR)
+	RenderingServer.set_default_clear_color(_room.get("world_color", WORLD_COLOR))
 	_resize()
 
 
 func _close_terrain() -> void:
 	_gun_draft.hide()
 	_difficulty_menu.hide()
+	_opening_exit.hide()
+	_campaign_notice.hide()
+	for pad: BOOST_PAD in _boost_pads:
+		remove_child(pad)
+		pad.queue_free()
+	_boost_pads.clear()
 	if _initial_room != null:
 		remove_child(_initial_room)
 		_initial_room.queue_free()
@@ -395,21 +472,27 @@ func _add_terrain_rectangle(rect: Rect2) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if _room_index < 0 or _is_paused or _gun_draft.visible:
+	if _room_index < 0 or _is_paused or _gun_draft.visible or _opening_exit.visible:
 		return
 	_simulation_tick += 1
 	var right := Input.is_action_pressed(&"walk_right")
+	var down := Input.is_action_pressed(&"crouch")
+	var falling_speed := _player.motion.y
 	_player.advance(Input.is_action_pressed(&"walk_left"), right,
-		Input.is_action_pressed(&"crouch"), Input.is_action_pressed(&"jump"),
+		down, Input.is_action_pressed(&"jump"),
 		_jump_queued or Input.is_action_just_pressed(&"jump"))
 	_jump_queued = false
-	if _player.look_origin().y > TUTORIAL.FALL_HEIGHT:
+	for pad: BOOST_PAD in _boost_pads:
+		pad.advance(_player, down, falling_speed)
+	if _room.get("fall_mode") == &"start":
+		_recover_campaign_fall()
+	elif _player.look_origin().y > TUTORIAL.FALL_HEIGHT:
 		_player.respawn(_room.spawn)
 		_camera.position = _room.spawn
-	if _initial_room == null and not _instruction_done:
+	if _run_route == null and not _instruction_done:
 		_update_instruction(right)
 	_update_camera()
-	if _initial_room != null or _room.has("field_lesson"):
+	if _run_route != null or _room.has("field_lesson"):
 		var field_pressed := Input.is_action_pressed(&"field") or _field_queued
 		_field_queued = false
 		if is_instance_valid(_field_training):
@@ -420,7 +503,7 @@ func _physics_process(_delta: float) -> void:
 			_deflect_training.advance(_player, field_pressed)
 		if _initial_room != null:
 			_initial_room.advance()
-		else:
+		elif _run_route == null:
 			_advance_field_instruction(field_pressed)
 		if _has_active_weapons() and not _field_training.weapon_choices.is_empty():
 			_show_gun_draft()
@@ -429,13 +512,29 @@ func _physics_process(_delta: float) -> void:
 			return
 	_exit_ripple.advance(_player.position, _player.look_origin(), _player.motion)
 	if _training_finish_age < 0.0 and _update_exit():
-		if _initial_room != null:
+		if _run_route != null:
+			_campaign_exit_reached()
 			return
 		if _room_index + 1 == TUTORIAL.ROOMS.size():
 			_training_finish_age = 0.0
 		else:
 			_load_room(_room_index + 1, true)
 		return
+
+
+# skyscrapers 的 start 落出模式将玩家移到入口上空，并按位移同步移动镜头。
+func _recover_campaign_fall() -> void:
+	if _player.look_origin().y > 6000.0:
+		var sky: Vector2 = _room.spawn + Vector2(-50.0, -2980.0)
+		_camera.position += sky - _player.position
+		_player.position = sky
+		_fall_slow_ticks = 160
+	if _fall_slow_ticks > 0:
+		_fall_slow_ticks = 0 if _player.grounded else _fall_slow_ticks - 1
+		if _player.motion.y > 70.0:
+			_player.motion *= 0.99
+		if _player.motion.y > 90.0:
+			_player.motion *= 0.99
 
 
 func _process(delta: float) -> void:
@@ -532,6 +631,10 @@ func _advance_field_instruction(pressed: bool) -> void:
 func _update_exit() -> bool:
 	var offset := _player.position - _exit_position
 	var inside := offset.x > 0.0 and offset.x < 100.0 and offset.y > -250.0 and offset.y < 35.0
+	if _campaign_notice.visible:
+		if inside:
+			return false
+		_campaign_notice.hide()
 	if inside and _player.motion.y < 0.15:
 		_exit_ticks = mini(EXIT_TICKS, _exit_ticks + 1)
 	else:
@@ -562,7 +665,12 @@ func _update_camera() -> void:
 
 
 func _resize() -> void:
-	_gun_draft.size = get_viewport_rect().size
+	var size := get_viewport_rect().size
+	_gun_draft.size = size
+	_opening_exit.size = size
+	_campaign_notice.position = Vector2(16, maxf(16.0, size.y - 44.0))
+	for card: Button in _opening_exit_cards.get_children():
+		card.custom_minimum_size = Vector2(minf(350.0, _opening_exit.size.x - 28.0), 114.0)
 	if _room_index >= 0:
 		_camera.zoom = Vector2.ONE * (get_viewport_rect().size.y / _zoom_scale / _edge_zoom)
 	queue_redraw()
@@ -575,9 +683,13 @@ func _draw() -> void:
 		return
 	if _initial_room != null:
 		_initial_room.draw_background(self)
-	draw_rect(_room.room, Color("#f2f2f2"))
+	for entry: Array in _room.get("background", []):
+		draw_rect(entry[0], entry[1])
+	if _room.has("room"):
+		draw_rect(_room.room, Color("#f2f2f2"))
 	if _initial_room == null:
 		draw_colored_polygon(_entrance_outline, Color("#cccccc"))
+	if _run_route == null:
 		draw_rect(TUTORIAL.LEFT_WALL, TERRAIN_COLOR)
 		draw_rect(_room.get("right_wall", TUTORIAL.RIGHT_WALL), TERRAIN_COLOR)
 		if not _room.get("open_exit_roof", false):
@@ -586,7 +698,7 @@ func _draw() -> void:
 		draw_rect(rect, TERRAIN_COLOR)
 	if _room.has("base"):
 		draw_colored_polygon(PackedVector2Array(_room.base), TERRAIN_COLOR)
-	if _initial_room != null:
+	if _run_route != null:
 		return
 	var world_hint: String
 	if _room.has("field_lesson"):
@@ -609,7 +721,10 @@ func _draw() -> void:
 func _draw_foreground() -> void:
 	if _room_index < 0:
 		return
-	_foreground.draw_rect(_room.room, Color(0.0, 1.0, 1.0, 0.05))
+	if _room.has("room"):
+		_foreground.draw_rect(_room.room, Color(0.0, 1.0, 1.0, 0.05))
+	for entry: Array in _room.get("foreground", []):
+		_foreground.draw_rect(entry[0], entry[1])
 	if _initial_room != null:
 		_initial_room.draw_foreground(_foreground)
 	if _room.has("projectile_lane"):
@@ -646,13 +761,13 @@ func _draw_hud() -> void:
 		fade.a = ease(minf(1.0, _training_finish_age / TRAINING_FADE_SECONDS), -2.0)
 		_hud.draw_rect(Rect2(Vector2.ZERO, size), fade)
 		return
-	if _initial_room == null:
+	if _run_route == null:
 		_draw_instruction(size)
 	if _initial_room != null or _room.has("heal_orbs") or _room.has("medical_supply") or _has_active_weapons():
 		_draw_health_bar()
 	if _has_active_weapons() and _field_training.weapons.gun != &"":
 		_draw_gun_hud()
-	if _gun_draft.visible:
+	if _gun_draft.visible or _opening_exit.visible:
 		_hud.draw_rect(Rect2(Vector2.ZERO, size), Color(0.6, 0.6, 0.6, 0.9))
 		return
 	if _is_paused:
@@ -760,7 +875,7 @@ func _show_gun_draft() -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 10)
 	_gun_cards.add_child(actions)
-	if _initial_room != null:
+	if _run_route != null:
 		var research := Button.new()
 		research.text = "research (%d)" % _field_training.research_count
 		research.custom_minimum_size = Vector2(150.0, 36.0)

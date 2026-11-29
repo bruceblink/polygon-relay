@@ -48,6 +48,7 @@ var _door_rect: Rect2
 var _replacement_center: Vector2
 var _block_shape := PackedVector2Array()
 var _cleanup_y := -INF
+var _block_fall_height := 3000.0
 var _pressed := false
 var _uses_button := false
 var _uses_heal := false
@@ -87,6 +88,7 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 	_uses_heal = room.has("heal_orbs")
 	_has_replacement_block = data.has("block")
 	_cleanup_y = room.get("block_cleanup_y", -INF)
+	_block_fall_height = room.get("block_fall_height", 3000.0)
 	if _uses_button:
 		_button = room.button
 		var button_base := CollisionPolygon2D.new()
@@ -108,6 +110,11 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		block = _spawn_block(spawn.get_center(), _block_shape)
 	for spawn: Rect2 in room.get("dynamic_blocks", []):
 		_spawn_block(spawn.get_center(), _block_rectangle(spawn.size))
+	if room.has("friction_block"):
+		var rect: Rect2 = room.friction_block
+		var friction_block := _spawn_block(rect.get_center(), _block_rectangle(rect.size))
+		friction_block.physics_material_override.friction = 0.5
+		friction_block.linear_damp = 1.2
 	for index: int in room.get("falling_blocks", 0):
 		var size := Vector2(randf_range(30.0, 110.0), randf_range(30.0, 110.0))
 		_spawn_block(Vector2(280.0, -2000.0 - 500.0 * index) + size * 0.5, _block_rectangle(size))
@@ -162,6 +169,46 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 			for entry: Vector3 in room.medical_supply:
 				_spawn_orb(HEAL_ORB.Kind.HEAL, Vector2(entry.x, entry.y), entry.z)
 	add_child(field)
+
+
+# 在旧关销毁前记录跨关状态。活动子弹和未拾取的补给属于旧关。
+func campaign_state() -> Dictionary:
+	var held: Dictionary = {}
+	if field.holding:
+		var target := field.target
+		held = {"vertices": Transform2D(target.rotation, Vector2.ZERO) * target.vertices,
+			"friction": target.physics_material_override.friction, "damp": target.linear_damp}
+	return {"gun": weapons.gun, "ammo": weapons.ammo, "research": research_count,
+		"energy": field.energy, "recent": _recent_weapon_choices.duplicate(), "held": held}
+
+
+func restore_campaign_state(state: Dictionary) -> void:
+	if state.gun != &"":
+		weapons.gun = state.gun
+		weapons.ammo = state.ammo
+	research_count = state.research
+	field.energy = state.energy
+	_recent_weapon_choices.assign(state.recent)
+	if not state.held.is_empty():
+		var held := _spawn_block(_player.look_origin(), state.held.vertices)
+		held.physics_material_override.friction = state.held.friction
+		held.linear_damp = state.held.damp
+		field.restore_held_block(held, _player)
+
+
+func spawn_campaign_supply(room: Dictionary) -> void:
+	for at: Vector2 in room.get("debris_heal", []):
+		_spawn_orb(HEAL_ORB.Kind.HEAL, at, sqrt(0.35) * 40.0 * _heal_scale() ** 0.25)
+	for at: Vector2 in room.get("debris_ammo", []):
+		_spawn_orb(HEAL_ORB.Kind.AMMO, at, 17.0)
+	var supply: Vector2 = room.starting_supply
+	var equipment_delay := int(&"isLateEquipment" in _difficulty_options)
+	if weapons.gun == &"" and _levels_cleared >= equipment_delay:
+		_spawn_orb(HEAL_ORB.Kind.WEAPON, supply, 35.0)
+	else:
+		_spawn_orb(HEAL_ORB.Kind.AMMO, supply + Vector2(-22.0 * room.direction, -50.0), 17.0)
+	if &"isFewerResearch" not in _difficulty_options:
+		_spawn_orb(HEAL_ORB.Kind.RESEARCH, room.exit + Vector2(50.0, -50.0), 20.0)
 
 
 func advance(player: PLAYER, pressed: bool, shoot: bool, simulation_tick: int) -> void:
@@ -388,7 +435,7 @@ func _collect_orb(orb: HEAL_ORB, player: PLAYER) -> void:
 # 治疗量按球半径换算。超过生命上限 0.2 时，原版生成一颗剩余治疗球。
 func _apply_heal(orb: HEAL_ORB) -> void:
 	var previous := player_health
-	var scale := TRAINING_HEAL_SCALE if _route == null else 1.0
+	var scale := _heal_scale()
 	var radius_scale := scale ** 0.25
 	var total := previous + (orb.radius / (40.0 * radius_scale)) ** 2 * scale
 	player_health = minf(1.0, total)
@@ -398,6 +445,10 @@ func _apply_heal(orb: HEAL_ORB) -> void:
 	if total > 1.2:
 		var launch := Vector2(randf_range(-7.5, 7.5), randf_range(-12.0, -3.0)) * PLAYER.TICK_RATE
 		_spawn_orb(HEAL_ORB.Kind.HEAL, orb.position, minf(1.0, total - 1.0) * 40.0 * radius_scale, launch)
+
+
+func _heal_scale() -> float:
+	return TRAINING_HEAL_SCALE if _route == null else 1.0 / (1.0 + _levels_cleared * _difficulty_mode * 0.043)
 
 
 func _update_player_contact(player: PLAYER) -> void:
@@ -418,7 +469,7 @@ func _update_player_contact(player: PLAYER) -> void:
 
 func _clear_escaped_block(player: PLAYER) -> void:
 	for candidate in _blocks:
-		if (candidate.position.x > 1675.0 and candidate.position.y > _cleanup_y) or candidate.position.y > 3000.0:
+		if (candidate.position.x > 1675.0 and candidate.position.y > _cleanup_y) or candidate.position.y > _block_fall_height:
 			field.discard_block(candidate, player)
 			_blocks.erase(candidate)
 			remove_child(candidate)

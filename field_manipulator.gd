@@ -159,6 +159,12 @@ func _spend_deflect_energy(mass_root: float, relative_speed: float) -> void:
 func _pick_up(player: PLAYER) -> void:
 	_throw_checks.erase(target)
 	player.motion = (5.0 * player.motion + target.mass * target.linear_velocity / TICKS_PER_SECOND) / (5.0 + target.mass)
+	restore_held_block(target, player)
+
+
+# 换关后复制原有方块的形状和材质。此时玩家已在新出生点，不再结算拾取冲量。
+func restore_held_block(block: BLOCK, player: PLAYER) -> void:
+	target = block
 	player.carried_mass = target.mass
 	holding = true
 	target.collision_layer = 0

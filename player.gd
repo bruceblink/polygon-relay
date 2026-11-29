@@ -8,6 +8,11 @@ const JUMP_SPEED := -0.42 * 1000.0 / 18.0
 const BODY_OFFSET := 24.7141
 const HEAD_DROP := 39.46
 const HEAD_CLEARANCE_OFFSET := Vector2(0.0, -57.0 + BODY_OFFSET)
+const BODY_VERTICES := [
+	Vector2(-25.0, -17.43), Vector2(25.0, -17.43),
+	Vector2(25.0, 57.57), Vector2(5.0, 72.57),
+	Vector2(-5.0, 72.57), Vector2(-25.0, 57.57),
+]
 const HEAD_VERTICES := [
 	Vector2(-20.56, -39.06), Vector2(-6.56, -55.06),
 	Vector2(7.44, -55.06), Vector2(20.44, -39.06),
@@ -35,11 +40,7 @@ func _ready() -> void:
 	collision_mask = 1 | 4 | 16
 	floor_snap_length = 2.0
 	var body := CollisionPolygon2D.new()
-	body.polygon = PackedVector2Array([
-		Vector2(-25.0, -17.43), Vector2(25.0, -17.43),
-		Vector2(25.0, 57.57), Vector2(5.0, 72.57),
-		Vector2(-5.0, 72.57), Vector2(-25.0, 57.57),
-	])
+	body.polygon = PackedVector2Array(BODY_VERTICES)
 	add_child(body)
 	_head = CollisionPolygon2D.new()
 	_head.polygon = PackedVector2Array(HEAD_VERTICES)
@@ -49,6 +50,12 @@ func _ready() -> void:
 
 func look_origin() -> Vector2:
 	return position + Vector2(0.0, BODY_OFFSET - _look_height)
+
+
+func collision_bounds() -> Rect2:
+	var top := minf(BODY_VERTICES[0].y, HEAD_VERTICES[1].y + _head.position.y)
+	return Rect2(global_position + Vector2(BODY_VERTICES[0].x, top),
+		Vector2(BODY_VERTICES[1].x - BODY_VERTICES[0].x, BODY_VERTICES[3].y - top))
 
 
 func respawn(at: Vector2) -> void:
@@ -64,6 +71,16 @@ func respawn(at: Vector2) -> void:
 	_look_height = 70.0
 	_step_size = 0.0
 	_step_phase = 0.0
+
+
+func launch_from_boost(per_tick: Vector2) -> void:
+	motion = per_tick
+	velocity = per_tick * TICK_RATE
+	grounded = false
+	_jump_age = 60
+	_buffer_ticks = 0
+	_coyote_ticks = 0
+	_hard_landing_ticks = 0
 
 
 func advance(left: bool, right: bool, down: bool, up: bool, jump_pressed: bool) -> void:
