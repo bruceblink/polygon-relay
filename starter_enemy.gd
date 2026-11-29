@@ -13,6 +13,7 @@ var _last_seen := Vector2.ZERO
 var _vision_ticks := 0
 var _vision_interval := 0
 var _recall := 0
+var _memory_ticks := 120
 var _alert_ticks := 0
 var _look_range := 0.0
 var _scan_direction := 1.0
@@ -131,7 +132,7 @@ func _alert_nearby(player_position: Vector2) -> void:
 
 
 func remember_player(player_position: Vector2) -> void:
-	_recall = randi_range(120, 240)
+	_recall = randi_range(_memory_ticks, 2 * _memory_ticks)
 	_last_seen = player_position
 
 

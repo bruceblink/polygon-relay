@@ -80,6 +80,7 @@
 7. 用种子 `59` 接入 Revolution Boss。核对追踪、激光扫过玩家和地形时的行为、三个无敌阈值、死亡和基础奖励。使用 `res://tests/revolution_boss.gd`、Godot 回归和 Windows 窗口验收。回退范围为该首领、玩家位置记录和首领奖励生成。力场与科技的选择界面随各自系统接入。
 8. 用种子 `1` 接入 Shielding Boss。核对初始护盾、受伤重置计时、全关加盾、轨道敌弹、死亡清除护盾和奖励。使用 `res://tests/shielding_boss.gd`、Godot 回归和 Windows 窗口验收。此批可通过对应提交撤销该首领、轨道敌弹和相关护盾规则。
 9. 接入 `corridor` 的正反向路线、地形、传送带、方向按钮、斜向弹射台和方块清除线。核对同一局的关卡切换与装备延续、地图机制和首领候选。使用 `res://tests/corridor.gd`、Godot 全量回归、`git diff --check` 和 Windows 窗口验收。此批可通过对应提交撤销地图和相关交互。
+10. 实现 `shooterBoss` 的瞄准、齐射和多圈轨道弹。核对 `corridor` 生成、120 步后锚定、难度参数、死亡奖励和轨道弹清理。运行 `res://tests/shooter_boss.gd`、Godot 全量回归、`git diff --check` 和 Windows 窗口验收。回退范围为首领和共用射击、轨道及锚定逻辑。
 
 共用出口已接入静止弧线和角色穿过弧线时的波纹。波纹与出口充能分别判定。`res://tests/exit_ripple.gd` 核对触发位置、固定端点、衰减及换关重置。Windows 960×540 窗口确认 Walk 中角色走入出口时，弧线随穿入位置变形。此批的回退范围为出口轮廓和波纹。镜面取样及反馈另行验收。
 
@@ -101,7 +102,7 @@
 
 `skyscrapers` 已接入正式敌人抽样。路线、敌种、首领池、选枪和点位洗牌按原版时序使用同一个种子状态。使用固定原版函数核对种子 `59` 的 Starter、Exploder 和 `revolutionBoss`，以及种子 `1` 的 Starter、Shooter 和 `shieldingBoss`。`res://tests/campaign_enemies.gd` 还核对先选枪会改变后续点位、第二首领点位镜像、难度伤害倍率、Exploder 接触和延迟自爆，以及死亡后返回标题。
 
-当前正式关可生成 Starter、Hopper、Exploder、Shooter、Revolution Boss 和 Shielding Boss。Exploder 的 Windows 960×540 验收将关卡生成的敌人移到入口附近，用 D 键触发实际行走和碰撞，核对自爆后敌人消失及生命下降。其余抽中的敌种和首领暂时只有生成记录。额外敌群、越级敌人、常规敌人掉落和低难度首领奖励仍待实现。选枪使用当前已实现的六把武器。
+当前正式关可生成 Starter、Hopper、Exploder、Shooter、Revolution Boss、Shielding Boss 和 Shooter Boss。Exploder 的 Windows 960×540 验收将关卡生成的敌人移到入口附近，用 D 键触发实际行走和碰撞，核对自爆后敌人消失及生命下降。其余抽中的敌种和首领暂时只有生成记录。额外敌群、越级敌人、常规敌人掉落和低难度首领奖励仍待实现。选枪使用当前已实现的六把武器。
 
 Shooter 使用原版的视野检测周期、三角形枪口变形、瞄准容差、弹道抬高、发射速度和后坐力。敌弹可以反弹、命中玩家、被枪械击毁或被默认力场变为临时方块。测试核对种子 `1` 的镜像生成点、墙体遮挡、蓄力与开火、敌弹和方块的寿命、两段命中伤害及力场和钉枪对敌弹的效果。Windows 960×540 实机通过 `start` 和 `play` 进入关卡。测试脚本将关卡生成的 Shooter 移到测试平台，并将它射出的敌弹停在玩家附近。用鼠标右键触发力场后，核对红色敌弹变为灰色方块，玩家能量下降且生命保持。两套物理引擎的碰撞轨迹对照待验收。
 
@@ -114,6 +115,8 @@ Shooter 和 Hopper 已接入单体护盾。护盾随敌人移动，抵挡子弹�
 无科技的手榴弹已加入选枪池。选枪池现在有六把武器，原版有十二把。手榴弹初始弹药 71 发，能碰地反弹，达到速度阈值后触敌引爆，或在引信到期时爆炸。默认武器使用一发倍率 0.93，爆炸半径为 279 世界单位。`res://tests/grenades.gd` 核对选枪、站立和下蹲发射、反弹及两种引爆方式。对照原版 Matter.js 和 Godot 在 60 步每秒下的水平自由飞行，第 1、10、25 步的位置差均小于 0.0001 世界单位。Windows 960×540 窗口核验了选枪、弹药从 71 减到 70，以及定时爆炸。碰撞轨迹和手榴弹科技效果待核验。此批的回退范围为武器注册、弹体和共用爆炸逻辑。
 
 `corridor` 已接入正式路线。种子 `5` 从西侧进入，种子 `1` 经过 `skyscrapers` 后从东侧进入。反向路线交换出入口并增加入口附近的地形，关内传送带和斜向弹射台仍使用原坐标与方向。固定原版函数和 Matter.js 核对了两种路线的地图形状数量和坡道质心。Godot 测试核对 8 条传送带、2 个方向按钮、4 个斜向弹射台和 4 条方块清除线的布置，并验证换关续接、底部带方向切换、方块弹出、斜向弹射和移除手持方块。Windows 960×540 验收通过 `start` 和 `play` 进入种子 `1`。测试脚本把玩家移到上一关出口、传送带和左按钮，核对实际充能换关、弹药延续、传送带移动和反转。普通敌群、尚未实现的首领、关卡公告字样和逐步物理轨迹仍待对照。
+
+Shooter Boss 已接入 `corridor`。首领记忆玩家的位置、蓄力并从枪口齐射，子弹沿独立方向散开。默认难度下进入第二个常规关时，它生成 4 圈共 20 枚轨道弹，每次齐射 3 枚敌弹。Godot 测试核对 120 次更新后记录锚点、齐射散布、伤害倍率、死亡奖励及轨道弹清理。Windows 验收使用固定随机抽样，脚本触发出口换关并将玩家与首领移到测试平台。核对窗口中的轨道弹和自动齐射，锚定和弹体的逐步物理轨迹仍待对照。
 
 ### 验证和冻结
 
@@ -159,6 +162,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/mob_shield.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/revolution_boss.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/shielding_boss.gd
 godot --headless --path . --fixed-fps 60 --script res://tests/corridor.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/shooter_boss.gd
 godot --path . --windowed
 git diff --check
 ```

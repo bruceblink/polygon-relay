@@ -13,6 +13,7 @@ const SHOOTER_BULLET := preload("res://shooter_bullet.gd")
 const MOB_SHIELD := preload("res://mob_shield.gd")
 const REVOLUTION_BOSS := preload("res://revolution_boss.gd")
 const SHIELDING_BOSS := preload("res://shielding_boss.gd")
+const SHOOTER_BOSS := preload("res://shooter_boss.gd")
 const ORBITAL := preload("res://orbital_enemy.gd")
 const SPAWNER := preload("res://spawner_enemy.gd")
 const SPRINGER := preload("res://springer_enemy.gd")
@@ -278,6 +279,8 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 			&"shieldingBoss":
 				enemy = SHIELDING_BOSS.new()
 				radius = 200.0
+			&"shooterBoss":
+				enemy = SHOOTER_BOSS.new()
 			&"bossReward":
 				_spawn_boss_rewards(entry.at, &"isSecondBoss" in _difficulty_options)
 				continue
@@ -287,6 +290,8 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 			enemy.setup_boss(entry.at, _player, _levels_cleared * _difficulty_mode)
 			enemy.sync_vision_cycle(simulation_tick)
 			enemy.beam_hit.connect(_hurt_by_beam)
+		elif enemy is SHOOTER_BOSS:
+			enemy.setup_boss(entry.at, _levels_cleared * _difficulty_mode, faster)
 		else:
 			enemy.setup(entry.at, radius, _levels_cleared)
 		enemy.configure_campaign(_levels_cleared, tier, damage_done, faster, accel_scale)
@@ -300,7 +305,13 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 		if enemy is SHIELDING_BOSS:
 			_shielding_bosses.append(enemy)
 			_attach_campaign_shield(enemy, damage_done, shields_boosted)
-			_spawn_orbitals(enemy, damage_done, faster)
+			var distance := enemy.radius + 50.0 + randf() * 200.0
+			if randf() < 0.25 + _levels_cleared * _difficulty_mode * 0.005:
+				_spawn_orbital_ring(enemy, distance, damage_done, faster)
+		elif enemy is SHOOTER_BOSS:
+			var rings := ceili(3.0 + 0.5 * sqrt(_levels_cleared * _difficulty_mode))
+			for ring in rings:
+				_spawn_orbital_ring(enemy, enemy.radius + 40.0 + 10.0 * ring, damage_done, faster)
 		elif (enemy is SHOOTER or enemy is HOPPER) and randf() < shield_chance:
 			_attach_campaign_shield(enemy, damage_done, shields_boosted)
 
@@ -316,11 +327,8 @@ func _attach_campaign_shield(enemy: STARTER, damage_done: float, boosted: bool, 
 	enemies.push_front(shield)
 
 
-func _spawn_orbitals(boss: SHIELDING_BOSS, damage_done: float, faster: bool) -> void:
+func _spawn_orbital_ring(boss: STARTER, distance: float, damage_done: float, faster: bool) -> void:
 	var difficulty := _levels_cleared * _difficulty_mode
-	var distance := boss.radius + 50.0 + randf() * 200.0
-	if randf() >= 0.25 + difficulty * 0.005:
-		return
 	var count := floori(minf(15.0, 3.0 + sqrt(difficulty)))
 	var speed := (0.003 + 0.004 * randf() + 0.002 * sqrt(difficulty)) * (1.0 if randf() < 0.5 else -1.0)
 	speed *= 1.1 if faster else 0.9
