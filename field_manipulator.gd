@@ -111,13 +111,13 @@ func _clear_path(point: Vector2) -> bool:
 
 func _deflect_enemies(enemies: Array[STARTER], player: PLAYER) -> void:
 	for enemy in enemies:
-		if enemy.health < 0.01 or not _can_deflect(enemy.position, enemy.radius):
+		if enemy.health < 0.01 or enemy.is_shield or not _can_deflect(enemy.position, enemy.radius):
 			continue
 		enemy.notice(player.position)
 		var toward_player := enemy.position.direction_to(player.position)
 		var relative := player.motion - enemy.linear_velocity / TICKS_PER_SECOND
 		var mass_root := sqrt(enemy.mass)
-		_spend_deflect_energy(mass_root, relative.length())
+		_spend_deflect_energy(mass_root, relative.length(), 2.0 if enemy.shielded else 1.0)
 		if enemy is SHOOTER_BULLET:
 			enemy.reflect()
 			mass_root = maxf(sqrt(0.15), mass_root)
@@ -152,8 +152,8 @@ func _can_deflect(point: Vector2, radius: float) -> bool:
 		and _clear_path(point)
 
 
-func _spend_deflect_energy(mass_root: float, relative_speed: float) -> void:
-	energy -= 0.025 + mass_root * relative_speed * 0.002
+func _spend_deflect_energy(mass_root: float, relative_speed: float, cost_scale := 1.0) -> void:
+	energy -= (0.025 + mass_root * relative_speed * 0.002) * cost_scale
 	_cooldown = 11
 	if energy < MIN_DEFLECT_ENERGY:
 		energy = 0.0
@@ -200,6 +200,8 @@ func _release(player: PLAYER, forced_drop: bool) -> void:
 	target.collision_layer = BLOCK_LAYER if forced_drop else THROWN_LAYER
 	target.collision_mask = TERRAIN_LAYER | BLOCK_LAYER | ENEMY_LAYER
 	target.set_collision_mask_value(2, forced_drop)
+	if not forced_drop:
+		target.collision_mask |= STARTER.SHIELD_LAYER | SHOOTER_BULLET.LAYER
 	target.launch((inherited + _aim * speed) * TICKS_PER_SECOND)
 	if not forced_drop:
 		_throw_checks[target] = 12
@@ -236,6 +238,7 @@ func _restore_player_collision(player_position: Vector2) -> void:
 			if block.global_position.distance_squared_to(player_position) > 10000.0:
 				block.collision_layer = BLOCK_LAYER
 				block.set_collision_mask_value(2, true)
+				block.collision_mask &= ~STARTER.SHIELD_LAYER
 				_throw_checks.erase(block)
 				continue
 			remaining = 3

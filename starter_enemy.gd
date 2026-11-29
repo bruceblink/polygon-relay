@@ -3,6 +3,7 @@ extends RigidBody2D
 const STEERING := 0.00018 * 1000.0 * 1000.0
 const INK := Color("#000000")
 const GROUP := &"starter_enemy"
+const SHIELD_LAYER := 256
 
 var radius := 35.0
 var vertices := PackedVector2Array()
@@ -22,6 +23,8 @@ var _repels := true
 var body_color := Color("#9ccdc6")
 var contact_damage_scale := 0.35 * 0.5
 var leaves_remnant := true
+var is_shield := false
+var shielded := false
 var _explodes_on_contact := false
 var _seen_distance_squared := 2000000.0
 var _uses_vision_cone := true
@@ -112,12 +115,17 @@ func notice(player_position: Vector2) -> void:
 	var was_unaware := _recall == 0
 	remember_player(player_position)
 	if was_unaware:
-		for node: Node in get_tree().get_nodes_in_group(GROUP):
-			var enemy = node
-			if enemy != self and enemy.health >= 0.01 and enemy._recall == 0 and enemy._alert_ticks == 0 \
-				and global_position.distance_squared_to(enemy.global_position) < pow(radius * 3.0 + 550.0, 2.0):
-				enemy._last_seen = player_position
-				enemy._alert_ticks = randi_range(30, 89)
+		_alert_nearby(player_position)
+
+
+func _alert_nearby(player_position: Vector2) -> void:
+	var range_squared := pow(radius * 3.0 + 550.0, 2.0)
+	for node: Node in get_tree().get_nodes_in_group(GROUP):
+		var enemy = node
+		if enemy != self and enemy.health >= 0.01 and enemy._recall == 0 and enemy._alert_ticks == 0 \
+			and global_position.distance_squared_to(enemy.global_position) < range_squared:
+			enemy._last_seen = player_position
+			enemy._alert_ticks = randi_range(30, 89)
 
 
 func remember_player(player_position: Vector2) -> void:
@@ -133,10 +141,10 @@ func hit_by_block(block_mass: float, block_velocity: Vector2, relative_velocity:
 	var relative_min_speed := 9.0 if _campaign_combat else 11.0
 	if health < 0.01 or block_velocity.length_squared() <= block_min_speed_squared or relative_speed <= relative_min_speed:
 		return 0.0
-	var damage := 0.075 * relative_speed * block_mass
+	var damage := 0.075 * relative_speed * block_mass * (0.7 if shielded else 1.0)
 	health -= damage * _damage_scale / sqrt(mass)
 	var stun := damage / sqrt(block_mass)
-	if stun > 0.5:
+	if stun > 0.5 and not shielded and not is_shield:
 		stun_ticks = int(60.0 + 60.0 * sqrt(stun))
 		if linear_velocity.length_squared() > 180.0 * 180.0:
 			linear_velocity *= 0.8
@@ -148,6 +156,10 @@ func hit_by_block(block_mass: float, block_velocity: Vector2, relative_velocity:
 
 func hit_by_projectile(damage: float, player_position: Vector2, notify_nearby: bool = true) -> bool:
 	if health < 0.01:
+		return false
+	if shielded:
+		if notify_nearby:
+			notice(player_position)
 		return false
 	health -= damage * _damage_scale * (1.0 if _campaign_combat else 0.5) / sqrt(mass)
 	if health >= 0.01:

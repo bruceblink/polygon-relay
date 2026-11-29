@@ -127,12 +127,12 @@ func _damage_blast_targets(at: Vector2, radius: float, damaging: bool,
 	var scale := 1.5
 	var space := get_world_2d().direct_space_state
 	for enemy in enemies:
-		if enemy.health < 0.01:
+		if enemy.health < 0.01 or enemy.shielded:
 			continue
 		var distance := at.distance_to(enemy.position) - enemy.radius
 		if distance < radius:
 			var ray := PhysicsRayQueryParameters2D.create(enemy.position, at, 1)
-			var hit := damage * scale
+			var hit := damage * scale * (1.8 if enemy.is_shield else 1.0)
 			if not space.intersect_ray(ray).is_empty():
 				hit *= 0.5
 			if damaging:

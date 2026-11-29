@@ -38,7 +38,7 @@ func setup(at: Vector2, motion: Vector2, spec: Dictionary, player: PLAYER) -> vo
 	contact_monitor = true
 	max_contacts_reported = 8
 	collision_layer = BULLET_LAYER
-	collision_mask = 1 | 4 | 8 | 16 | 32
+	collision_mask = 1 | 4 | 8 | 16 | 32 | STARTER.SHIELD_LAYER
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	var material := PhysicsMaterial.new()
 	material.friction = spec.get("friction", 0.5)

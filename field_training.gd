@@ -10,6 +10,7 @@ const HOPPER := preload("res://hopper_enemy.gd")
 const EXPLODER := preload("res://exploder_enemy.gd")
 const SHOOTER := preload("res://shooter_enemy.gd")
 const SHOOTER_BULLET := preload("res://shooter_bullet.gd")
+const MOB_SHIELD := preload("res://mob_shield.gd")
 const SPAWNER := preload("res://spawner_enemy.gd")
 const SPRINGER := preload("res://springer_enemy.gd")
 const PLAYER := preload("res://player.gd")
@@ -221,11 +222,12 @@ func spawn_campaign_supply(room: Dictionary) -> void:
 
 
 # 只实例化已复刻的敌种。其他敌人的名称和点位保留给后续实现。
-func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int) -> void:
+func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shields_boosted := false) -> void:
 	var damage_done := DIFFICULTY.damage_done(_difficulty_options)
 	var faster := &"isFasterMobs" in _difficulty_options
 	var accel_scale := 1.1 if _difficulty_mode == 1.0 else minf(6.0, pow(1.024, _levels_cleared * _difficulty_mode))
 	_campaign_defense = DIFFICULTY.damage_taken(_difficulty_options)
+	var shield_chance := MOB_SHIELD.spawn_chance(_levels_cleared * _difficulty_mode, shields_boosted)
 	for entry: Dictionary in roster:
 		var enemy: STARTER
 		var radius: float = entry.radius
@@ -259,6 +261,17 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int) -> 
 			enemy.fired.connect(_spawn_shooter_bullet)
 		add_child(enemy)
 		enemies.append(enemy)
+		if (enemy is SHOOTER or enemy is HOPPER) and randf() < shield_chance:
+			_attach_campaign_shield(enemy, damage_done, shields_boosted)
+
+
+func _attach_campaign_shield(enemy: STARTER, damage_done: float, boosted: bool) -> void:
+	var shield := MOB_SHIELD.new()
+	add_child(shield)
+	var stronger := boosted and &"isStrongerConstraints" in _difficulty_options
+	var depth_scale := 0.5 * pow(0.2, 0.25 * _levels_cleared)
+	shield.attach(enemy, damage_done * depth_scale, stronger)
+	enemies.push_front(shield)
 
 
 func _spawn_shooter_bullet(at: Vector2, velocity_per_second: Vector2, radius: float) -> void:
@@ -282,7 +295,8 @@ func _reflect_shooter_bullet(bullet: SHOOTER_BULLET) -> void:
 	reflected.rotation = bullet.rotation
 	reflected.mass *= 2.0
 	reflected.collision_layer = FIELD.THROWN_LAYER
-	reflected.collision_mask = FIELD.TERRAIN_LAYER | FIELD.BLOCK_LAYER | FIELD.THROWN_LAYER | FIELD.ENEMY_LAYER | SHOOTER_BULLET.LAYER
+	reflected.collision_mask = FIELD.TERRAIN_LAYER | FIELD.BLOCK_LAYER | FIELD.THROWN_LAYER \
+		| FIELD.ENEMY_LAYER | SHOOTER_BULLET.LAYER | STARTER.SHIELD_LAYER
 	var speed := maxf(40.0 * PLAYER.TICK_RATE, bullet.linear_velocity.length())
 	reflected.launch(-bullet.linear_velocity.normalized() * speed)
 	_reflected_blocks[reflected] = 120
@@ -301,6 +315,9 @@ func advance(player: PLAYER, pressed: bool, shoot: bool, simulation_tick: int) -
 			enemies.remove_at(index)
 		else:
 			enemy.advance(player.position)
+			if enemy.is_shield and enemy.health < 0.01:
+				_replace_enemy(enemy)
+				enemies.remove_at(index)
 	for reflected: BLOCK in _reflected_blocks.keys():
 		_reflected_blocks[reflected] -= 1
 		if _reflected_blocks[reflected] < 0:

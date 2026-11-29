@@ -44,7 +44,8 @@ func advance(terrain: Array[PackedVector2Array], enemies: Array[STARTER], blocks
 	var targets: Array[PackedVector2Array] = []
 	for enemy in enemies:
 		var margin := enemy.radius + CONTACT_WIDTH * 0.5
-		if enemy.health < 0.01 or enemy.position.distance_squared_to(Geometry2D.get_closest_point_to_segment(enemy.position, first, last)) > margin ** 2:
+		if enemy.health < 0.01 or enemy.shielded \
+			or enemy.position.distance_squared_to(Geometry2D.get_closest_point_to_segment(enemy.position, first, last)) > margin ** 2:
 			continue
 		var polygon := enemy.global_transform * enemy.vertices
 		if Geometry2D.intersect_polygons(contact, polygon).is_empty():
