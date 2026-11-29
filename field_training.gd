@@ -12,6 +12,8 @@ const SHOOTER := preload("res://shooter_enemy.gd")
 const SHOOTER_BULLET := preload("res://shooter_bullet.gd")
 const MOB_SHIELD := preload("res://mob_shield.gd")
 const REVOLUTION_BOSS := preload("res://revolution_boss.gd")
+const SHIELDING_BOSS := preload("res://shielding_boss.gd")
+const ORBITAL := preload("res://orbital_enemy.gd")
 const SPAWNER := preload("res://spawner_enemy.gd")
 const SPRINGER := preload("res://springer_enemy.gd")
 const PLAYER := preload("res://player.gd")
@@ -33,6 +35,7 @@ const TUBE_RELEASE_TICK := 300
 var field := FIELD.new()
 var block: BLOCK
 var enemies: Array[STARTER] = []
+var _shielding_bosses: Array[SHIELDING_BOSS] = []
 var _blocks: Array[BLOCK] = []
 var _reflected_blocks: Dictionary[BLOCK, int] = {}
 var door: AnimatableBody2D
@@ -74,6 +77,7 @@ var _hurt_cooldown := 0
 var player_health := 1.0
 var _impacts: Array[Vector4] = []
 var _beam_impacts: Array[Vector4] = []
+var _orbital_impacts: Array[Vector4] = []
 var _heal_flash := 0
 var _heal_display := 0
 var _heal_amount := 0
@@ -82,6 +86,7 @@ var _campaign_defense := 1.0
 var _self_destruct_ticks := 0
 var _self_destruct_damage := 0.0
 var _boss_field_spawned := false
+var _shields_boosted := false
 
 
 func block_completes_instruction() -> bool:
@@ -232,6 +237,7 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 	var faster := &"isFasterMobs" in _difficulty_options
 	var accel_scale := 1.1 if _difficulty_mode == 1.0 else minf(6.0, pow(1.024, _levels_cleared * _difficulty_mode))
 	_campaign_defense = DIFFICULTY.damage_taken(_difficulty_options)
+	_shields_boosted = shields_boosted
 	var shield_chance := MOB_SHIELD.spawn_chance(_levels_cleared * _difficulty_mode, shields_boosted)
 	for entry: Dictionary in roster:
 		var enemy: STARTER
@@ -257,6 +263,9 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 					radius = 25.0 + ceilf(randf() * 50.0)
 			&"revolutionBoss":
 				enemy = REVOLUTION_BOSS.new()
+			&"shieldingBoss":
+				enemy = SHIELDING_BOSS.new()
+				radius = 200.0
 			_:
 				continue
 		if enemy is REVOLUTION_BOSS:
@@ -273,17 +282,55 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 			enemy.fired.connect(_spawn_shooter_bullet)
 		add_child(enemy)
 		enemies.append(enemy)
-		if (enemy is SHOOTER or enemy is HOPPER) and randf() < shield_chance:
+		if enemy is SHIELDING_BOSS:
+			_shielding_bosses.append(enemy)
+			_attach_campaign_shield(enemy, damage_done, shields_boosted)
+			_spawn_orbitals(enemy, damage_done, faster)
+		elif (enemy is SHOOTER or enemy is HOPPER) and randf() < shield_chance:
 			_attach_campaign_shield(enemy, damage_done, shields_boosted)
 
 
-func _attach_campaign_shield(enemy: STARTER, damage_done: float, boosted: bool) -> void:
+func _attach_campaign_shield(enemy: STARTER, damage_done: float, boosted: bool, reinforced := false) -> void:
 	var shield := MOB_SHIELD.new()
 	add_child(shield)
 	var stronger := boosted and &"isStrongerConstraints" in _difficulty_options
 	var depth_scale := 0.5 * pow(0.2, 0.25 * _levels_cleared)
-	shield.attach(enemy, damage_done * depth_scale, stronger)
+	var reduction := 0.0375 if reinforced else (0.0365 if stronger else 0.073)
+	var radius_bonus := enemy.radius * 0.5 if enemy is SHIELDING_BOSS else 0.0
+	shield.attach(enemy, damage_done * depth_scale, reduction, radius_bonus)
 	enemies.push_front(shield)
+
+
+func _spawn_orbitals(boss: SHIELDING_BOSS, damage_done: float, faster: bool) -> void:
+	var difficulty := _levels_cleared * _difficulty_mode
+	var distance := boss.radius + 50.0 + randf() * 200.0
+	if randf() >= 0.25 + difficulty * 0.005:
+		return
+	var count := floori(minf(15.0, 3.0 + sqrt(difficulty)))
+	var speed := (0.003 + 0.004 * randf() + 0.002 * sqrt(difficulty)) * (1.0 if randf() < 0.5 else -1.0)
+	speed *= 1.1 if faster else 0.9
+	var phase := randf() * 6.28
+	for index in count:
+		var orbital := ORBITAL.new()
+		orbital.setup_orbit(boss, distance, phase + TAU * index / count, speed)
+		orbital.configure_campaign(_levels_cleared, 0, damage_done, false, 1.0)
+		orbital.reflected.connect(_reflect_shooter_bullet)
+		add_child(orbital)
+		enemies.append(orbital)
+
+
+# 护盾必须等本步的敌人更新结束再插入列表。首领脉冲覆盖全关。
+func _apply_shield_pulses() -> void:
+	for boss in _shielding_bosses:
+		if not boss.pulsed:
+			continue
+		var damage_done := DIFFICULTY.damage_done(_difficulty_options)
+		for enemy in enemies.duplicate():
+			if enemy.health >= 0.01 and not (enemy.is_boss or enemy.is_shield or enemy.shielded or enemy is SHOOTER_BULLET):
+				boss.show_pulse_to(enemy.position)
+				_attach_campaign_shield(enemy, damage_done, _shields_boosted, true)
+		if not boss.shielded:
+			_attach_campaign_shield(boss, damage_done, _shields_boosted)
 
 
 func _spawn_shooter_bullet(at: Vector2, velocity_per_second: Vector2, radius: float) -> void:
@@ -332,11 +379,19 @@ func advance(player: PLAYER, pressed: bool, shoot: bool, simulation_tick: int) -
 		if enemy.health < 0.01:
 			_replace_enemy(enemy)
 			enemies.remove_at(index)
+			continue
+		if enemy is ORBITAL:
+			if enemy.advance_orbit(simulation_tick, _hurt_cooldown == 0):
+				var damage := 0.03 * enemy.contact_damage_scale
+				player_health -= damage * _campaign_defense
+				_hurt_cooldown = 31
+				_orbital_impacts.append(Vector4(enemy.position.x, enemy.position.y, sqrt(damage) * 200.0, 8.0))
 		else:
 			enemy.advance(player.position)
-			if enemy.is_shield and enemy.health < 0.01:
-				_replace_enemy(enemy)
-				enemies.remove_at(index)
+		if enemy.health < 0.01 and (enemy.is_shield or enemy is ORBITAL):
+			_replace_enemy(enemy)
+			enemies.remove_at(index)
+	_apply_shield_pulses()
 	for reflected: BLOCK in _reflected_blocks.keys():
 		_reflected_blocks[reflected] -= 1
 		if _reflected_blocks[reflected] < 0:
@@ -371,6 +426,10 @@ func advance(player: PLAYER, pressed: bool, shoot: bool, simulation_tick: int) -
 		_beam_impacts[index].w -= 1.0
 		if _beam_impacts[index].w <= 0.0:
 			_beam_impacts.remove_at(index)
+	for index in range(_orbital_impacts.size() - 1, -1, -1):
+		_orbital_impacts[index].w -= 1.0
+		if _orbital_impacts[index].w <= 0.0:
+			_orbital_impacts.remove_at(index)
 	queue_redraw()
 
 
@@ -583,7 +642,7 @@ func _update_player_contact(player: PLAYER) -> void:
 	if _hurt_cooldown != 0:
 		return
 	for enemy in enemies:
-		if enemy is SHOOTER_BULLET and enemy.health >= 0.01 and player in enemy.get_colliding_bodies():
+		if enemy is SHOOTER_BULLET and enemy.contact_monitor and enemy.health >= 0.01 and player in enemy.get_colliding_bodies():
 			_hurt_by_enemy(player, enemy)
 			return
 	for index in player.get_slide_collision_count():
@@ -666,6 +725,11 @@ func _push_from_blast(body: RigidBody2D, at: Vector2, radius: float, reach: floa
 func _replace_enemy(enemy: STARTER) -> void:
 	if enemy.is_boss:
 		_spawn_boss_rewards(enemy.position, &"isSecondBoss" in _difficulty_options)
+	if enemy is SHIELDING_BOSS:
+		_shielding_bosses.erase(enemy)
+		for other in enemies:
+			if other is MOB_SHIELD:
+				other.collapse()
 	# 原版敌人死亡后保留可搬运的残骸。分裂时各块按面积质心创建。
 	if enemy.leaves_remnant:
 		if enemy.vertices.size() > 5 and randf() < 0.25:
@@ -792,6 +856,8 @@ func _draw() -> void:
 		draw_circle(Vector2(impact.x, impact.y), impact.z, Color(0.0, 0.0, 0.0, 0.7), true, -1.0, true)
 	for impact in _beam_impacts:
 		draw_circle(Vector2(impact.x, impact.y), impact.z, Color(0.314, 0.0, 1.0, 0.5), true, -1.0, true)
+	for impact in _orbital_impacts:
+		draw_circle(Vector2(impact.x, impact.y), impact.z, Color(1.0, 0.0, 0.0, 0.7), true, -1.0, true)
 	if _heal_flash > 4:
 		draw_circle(_player.look_origin(), _heal_flash, Color(HEAL_ORB.COLOR, 0.25), true, -1.0, true)
 	if _heal_display > 0:

@@ -12,14 +12,14 @@ static func spawn_chance(difficulty: float, boosted: bool) -> float:
 	return minf(0.02 + difficulty * 0.005, 0.2) * (4.0 if boosted else 1.0)
 
 
-func attach(target: RigidBody2D, damage_scale: float, stronger: bool) -> void:
+func attach(target: RigidBody2D, damage_scale: float, reduction: float, radius_bonus: float = 0.0) -> void:
 	_target = target
-	_setup_polygon(target.position, target.radius + 30.0, 6, DENSITY)
+	_setup_polygon(target.position, target.radius + 30.0 + radius_bonus, 6, DENSITY)
 	remove_from_group(GROUP)
 	is_shield = true
 	leaves_remnant = false
 	_campaign_combat = true
-	_damage_scale = damage_scale * (0.0365 if stronger else 0.073)
+	_damage_scale = damage_scale * reduction
 	rotation = randf() * PI
 	_spin_step = randf_range(0.000045, 0.000055) / 60.0 * 1000.0
 	collision_layer = SHIELD_LAYER
@@ -60,10 +60,16 @@ func notice(_player_position: Vector2) -> void:
 	pass
 
 
+func collapse() -> void:
+	health = 0.0
+	if is_instance_valid(_target):
+		_target.shielded = false
+
+
 func _finish_hit(player_position: Vector2) -> void:
 	_alert_nearby(player_position)
-	if health < 0.01 and is_instance_valid(_target):
-		_target.shielded = false
+	if health < 0.01:
+		collapse()
 	queue_redraw()
 
 

@@ -5,6 +5,7 @@ const SCENE := preload("res://main.tscn")
 const SHIELD := preload("res://mob_shield.gd")
 const SHOOTER := preload("res://shooter_enemy.gd")
 const HOPPER := preload("res://hopper_enemy.gd")
+const BOSS := preload("res://shielding_boss.gd")
 
 var _game: GAME
 var _shield: SHIELD
@@ -26,8 +27,12 @@ func _run() -> void:
 	_game._advance_campaign()
 	var room := _game._field_training
 	for enemy in room.enemies:
-		if enemy is SHIELD:
+		if enemy is BOSS:
+			enemy.shield_period = INF
+		elif enemy is SHIELD and enemy._target is SHOOTER:
 			_shield = enemy
+		elif enemy.is_shield:
+			continue
 		elif enemy is SHOOTER and enemy.shielded:
 			_owner = enemy
 		else:

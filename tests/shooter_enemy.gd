@@ -4,6 +4,7 @@ const SCENE := preload("res://main.tscn")
 const GAME := preload("res://main.gd")
 const SHOOTER := preload("res://shooter_enemy.gd")
 const BULLET := preload("res://shooter_bullet.gd")
+const BOSS := preload("res://shielding_boss.gd")
 
 var _game: GAME
 var _shooter: SHOOTER
@@ -24,7 +25,11 @@ func _run() -> void:
 	_game._advance_campaign()
 	var room := _game._field_training
 	for enemy in room.enemies:
-		if enemy is SHOOTER and _shooter == null:
+		if enemy is BOSS:
+			enemy.shield_period = INF
+		elif enemy.is_shield:
+			continue
+		elif enemy is SHOOTER and _shooter == null:
 			_shooter = enemy
 		else:
 			enemy.health = 0.0

@@ -5,6 +5,7 @@ const BLOCK := preload("res://field_block.gd")
 const STARTER := preload("res://starter_enemy.gd")
 const PROJECTILE := preload("res://sniper_projectile.gd")
 const SHOOTER_BULLET := preload("res://shooter_bullet.gd")
+const ORBITAL := preload("res://orbital_enemy.gd")
 const TICKS_PER_SECOND := PLAYER.TICK_RATE
 const HALF_ARC := PI * 0.2
 const FIELD_RANGE := 155.0
@@ -12,6 +13,7 @@ const PICKUP_REACH := 180.0
 const HOLD_DISTANCE := 70.0
 const REGEN := 0.001
 const MIN_DEFLECT_ENERGY := 0.05
+const REFLECT_BLOCK_LIMIT := 40
 const TERRAIN_LAYER := 1
 const PLAYER_LAYER := 2
 const BLOCK_LAYER := 4
@@ -61,7 +63,7 @@ func advance(origin: Vector2, aim_angle: float, pressed: bool, blocks: Array[BLO
 			energy -= REGEN
 		target = _select_block(blocks)
 		if energy > MIN_DEFLECT_ENERGY:
-			_deflect_enemies(enemies, player)
+			_deflect_enemies(enemies, player, blocks)
 		if energy > MIN_DEFLECT_ENERGY:
 			_deflect_projectiles(projectiles, player)
 	elif target != null and _cooldown == 0:
@@ -109,7 +111,7 @@ func _clear_path(point: Vector2) -> bool:
 	return get_world_2d().direct_space_state.intersect_ray(ray).is_empty()
 
 
-func _deflect_enemies(enemies: Array[STARTER], player: PLAYER) -> void:
+func _deflect_enemies(enemies: Array[STARTER], player: PLAYER, blocks: Array[BLOCK]) -> void:
 	for enemy in enemies:
 		if enemy.health < 0.01 or enemy.is_shield or not _can_deflect(enemy.position, enemy.radius):
 			continue
@@ -118,9 +120,13 @@ func _deflect_enemies(enemies: Array[STARTER], player: PLAYER) -> void:
 		var relative := player.motion - enemy.linear_velocity / TICKS_PER_SECOND
 		var mass_root := sqrt(enemy.mass)
 		_spend_deflect_energy(mass_root, relative.length(), 2.0 if enemy.shielded else 1.0)
-		if enemy is SHOOTER_BULLET:
+		if enemy is SHOOTER_BULLET and enemy.mass < 10.0 and blocks.size() < REFLECT_BLOCK_LIMIT:
 			enemy.reflect()
-			mass_root = maxf(sqrt(0.15), mass_root)
+		elif enemy is ORBITAL:
+			# 轨道弹即使无法生成方块也会在偏转时消失。
+			enemy.health = 0.0
+			enemy.hide()
+		mass_root = clampf(mass_root, sqrt(0.15), sqrt(12.0))
 		var speed := 15.0 / mass_root
 		var needed := speed - relative.dot(toward_player)
 		if needed > 0.0:
