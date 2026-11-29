@@ -15,6 +15,7 @@ func _run() -> void:
 	seed(59321)
 	root.size = Vector2i(960, 540)
 	_game = SCENE.instantiate() as GAME
+	_game._settings_path = "user://initial-room-test-%d.cfg" % Time.get_ticks_usec()
 	root.add_child(_game)
 	await process_frame
 	await process_frame
@@ -52,6 +53,9 @@ func _run() -> void:
 	Input.action_release(&"walk_right")
 	if not _expect(previous == 5 and is_equal_approx(_game._zoom_scale, 1600.0),
 		"Normal movement releases all five cables and the camera reaches the original target scale"):
+		return
+	if not _expect(_game._field_training.difficulty_orb == null,
+		"Breaking the head cable removes the unused difficulty orb"):
 		return
 	var escape := InputEventKey.new()
 	escape.keycode = KEY_ESCAPE

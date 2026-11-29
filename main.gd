@@ -8,6 +8,8 @@ const RUN_ROUTE := preload("res://run_route.gd")
 const FIELD_TRAINING := preload("res://field_training.gd")
 const DEFLECT_TRAINING := preload("res://deflect_training.gd")
 const WEAPONS := preload("res://training_weapons.gd")
+const DIFFICULTY_OPTIONS := preload("res://difficulty_options.gd")
+const DIFFICULTY_MENU := preload("res://difficulty_menu.gd")
 const HUD_FONT := preload("res://ui/monospace.tres")
 const WORLD_COLOR := Color("#e1e1e1")
 const TERRAIN_COLOR := Color("#444444")
@@ -40,6 +42,7 @@ var _hud := Node2D.new()
 var _foreground := Node2D.new()
 var _gun_draft := CenterContainer.new()
 var _gun_cards := VBoxContainer.new()
+var _difficulty_menu := DIFFICULTY_MENU.new()
 var _terrain: StaticBody2D
 var _field_training: FIELD_TRAINING
 var _deflect_training: DEFLECT_TRAINING
@@ -68,10 +71,13 @@ var _health_bar_age := 1.0
 var _entrance_outline: PackedVector2Array
 var _exit_outline: PackedVector2Array
 var _exit_position := Vector2.ZERO
+var _settings_path := "user://settings.cfg"
+var _difficulty_options: Array[StringName] = DIFFICULTY_OPTIONS.defaults()
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_load_difficulty_options()
 	_cursor = get_viewport().get_mouse_position()
 	_render_setup()
 	_bind_keys(&"walk_left", [KEY_A, KEY_LEFT])
@@ -83,11 +89,18 @@ func _ready() -> void:
 	_bind_keys(&"field", [KEY_SPACE])
 	var field_mouse := InputEventMouseButton.new()
 	field_mouse.button_index = MOUSE_BUTTON_RIGHT
-	InputMap.action_add_event(&"field", field_mouse)
-	InputMap.add_action(&"fire_gun")
+	if not InputMap.action_get_events(&"field").any(
+		func(event: InputEvent) -> bool:
+			return event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT):
+		InputMap.action_add_event(&"field", field_mouse)
+	if not InputMap.has_action(&"fire_gun"):
+		InputMap.add_action(&"fire_gun")
 	var fire_mouse := InputEventMouseButton.new()
 	fire_mouse.button_index = MOUSE_BUTTON_LEFT
-	InputMap.action_add_event(&"fire_gun", fire_mouse)
+	if not InputMap.action_get_events(&"fire_gun").any(
+		func(event: InputEvent) -> bool:
+			return event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		InputMap.action_add_event(&"fire_gun", fire_mouse)
 	_show_title()
 
 
@@ -107,6 +120,10 @@ func _render_setup() -> void:
 	_gun_cards.add_theme_constant_override("separation", 10)
 	_gun_draft.hide()
 	_gun_draft.mouse_filter = Control.MOUSE_FILTER_STOP
+	ui.add_child(_difficulty_menu)
+	_difficulty_menu.hide()
+	_difficulty_menu.confirmed.connect(_confirm_difficulty)
+	_difficulty_menu.canceled.connect(_cancel_difficulty)
 	_title.start_requested.connect(_start_campaign)
 	_title.training_requested.connect(_load_room)
 	_hud.draw.connect(_draw_hud)
@@ -114,14 +131,20 @@ func _render_setup() -> void:
 
 
 func _bind_keys(action: StringName, keys: Array[Key]) -> void:
-	InputMap.add_action(action)
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
 	for key in keys:
-		var input_event := InputEventKey.new()
-		input_event.physical_keycode = key
-		InputMap.action_add_event(action, input_event)
-		var logical_event := InputEventKey.new()
-		logical_event.keycode = key
-		InputMap.action_add_event(action, logical_event)
+		var events := InputMap.action_get_events(action)
+		if not events.any(func(event: InputEvent) -> bool:
+			return event is InputEventKey and event.physical_keycode == key):
+			var physical_event := InputEventKey.new()
+			physical_event.physical_keycode = key
+			InputMap.action_add_event(action, physical_event)
+		if not events.any(func(event: InputEvent) -> bool:
+			return event is InputEventKey and event.keycode == key):
+			var logical_event := InputEventKey.new()
+			logical_event.keycode = key
+			InputMap.action_add_event(action, logical_event)
 
 
 func _input(event: InputEvent) -> void:
@@ -130,6 +153,11 @@ func _input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
 	if _training_finish_age >= 0.0:
+		return
+	if _difficulty_menu.visible:
+		if event.is_action_pressed(&"ui_cancel"):
+			_cancel_difficulty()
+			get_viewport().set_input_as_handled()
 		return
 	if _gun_draft.visible:
 		if _initial_room == null and event.is_action_pressed(&"ui_cancel"):
@@ -180,6 +208,77 @@ func _start_campaign(seed_text: String = "") -> void:
 	_set_up_room(0, INITIAL_ROOM.ROOM, false, true)
 
 
+func _load_difficulty_options() -> void:
+	var settings := ConfigFile.new()
+	var error := settings.load(_settings_path)
+	if error == ERR_FILE_NOT_FOUND:
+		return
+	if error != OK:
+		push_warning("Could not load difficulty settings: %s" % error_string(error))
+		return
+	var stored: Variant = settings.get_value("gameplay", "difficulty_options", DIFFICULTY_OPTIONS.defaults())
+	if not stored is Array:
+		push_warning("Difficulty settings are invalid. Using default options.")
+		return
+	var selected: Array[StringName] = []
+	for key: Variant in stored:
+		if not key is String and not key is StringName:
+			push_warning("Difficulty settings contain an invalid option. Using default options.")
+			return
+		selected.append(StringName(key))
+	_difficulty_options = DIFFICULTY_OPTIONS.normalize(selected)
+
+
+func _save_difficulty_options(selected: Array[StringName]) -> bool:
+	var settings := ConfigFile.new()
+	var error := settings.load(_settings_path)
+	if error != OK and error != ERR_FILE_NOT_FOUND:
+		push_warning("Could not update difficulty settings: %s" % error_string(error))
+		return false
+	settings.set_value("gameplay", "difficulty_options", selected)
+	error = settings.save(_settings_path)
+	if error != OK:
+		push_warning("Could not save difficulty settings: %s" % error_string(error))
+		return false
+	return true
+
+
+func _open_difficulty_menu() -> void:
+	if _initial_room == null or _difficulty_menu.visible:
+		return
+	_difficulty_menu.set_options(_difficulty_options)
+	_difficulty_menu.show()
+	_is_paused = true
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _cancel_difficulty() -> void:
+	_field_training.restore_difficulty_orb()
+	_close_difficulty_menu()
+
+
+func _close_difficulty_menu() -> void:
+	_difficulty_menu.hide()
+	_is_paused = false
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+
+
+func _confirm_difficulty(selected: Array[StringName]) -> void:
+	var normalized := DIFFICULTY_OPTIONS.normalize(selected)
+	if normalized == _difficulty_options:
+		_close_difficulty_menu()
+		return
+	if not _save_difficulty_options(normalized):
+		_difficulty_menu.show_save_error()
+		return
+	_difficulty_options = normalized
+	_field_training.set_difficulty_options(_difficulty_options)
+	_field_training.replace_opening_supply()
+	_close_difficulty_menu()
+
+
 func _load_room(index: int, advancing: bool = false) -> void:
 	_run_route = null
 	_set_up_room(index, TUTORIAL.ROOMS[index], advancing)
@@ -226,6 +325,10 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 		_field_training = FIELD_TRAINING.new()
 		add_child(_field_training)
 		_field_training.setup(_room, _terrain, _player, int(advancing), incoming_health, _run_route)
+		if initial:
+			_field_training.difficulty_requested.connect(_open_difficulty_menu)
+			_field_training.set_difficulty_options(_difficulty_options)
+			_field_training.restore_difficulty_orb()
 	elif _room.has("projectile_lane"):
 		_deflect_training = DEFLECT_TRAINING.new()
 		add_child(_deflect_training)
@@ -253,6 +356,7 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 
 func _close_terrain() -> void:
 	_gun_draft.hide()
+	_difficulty_menu.hide()
 	if _initial_room != null:
 		remove_child(_initial_room)
 		_initial_room.queue_free()
@@ -312,6 +416,8 @@ func _physics_process(_delta: float) -> void:
 			_advance_field_instruction(field_pressed)
 		if _has_active_weapons() and not _field_training.weapon_choices.is_empty():
 			_show_gun_draft()
+			return
+		if _difficulty_menu.visible:
 			return
 	if _training_finish_age < 0.0 and _update_exit():
 		if _initial_room != null:

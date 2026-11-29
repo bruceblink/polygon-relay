@@ -1,5 +1,7 @@
 extends Node2D
 
+signal difficulty_requested
+
 const FIELD := preload("res://field_manipulator.gd")
 const BLOCK := preload("res://field_block.gd")
 const STARTER := preload("res://starter_enemy.gd")
@@ -11,6 +13,8 @@ const PLAYER := preload("res://player.gd")
 const HEAL_ORB := preload("res://heal_orb.gd")
 const WEAPONS := preload("res://training_weapons.gd")
 const RUN_ROUTE := preload("res://run_route.gd")
+const DIFFICULTY := preload("res://difficulty_options.gd")
+const INITIAL_ROOM := preload("res://initial_room.gd")
 
 const BUTTON_WIDTH := 126.0
 const DOOR_TRAVEL := 185.0
@@ -30,6 +34,7 @@ var block_on_button := false
 var heal_orbs: Array[HEAL_ORB] = []
 var weapons: WEAPONS
 var weapon_orb: HEAL_ORB
+var difficulty_orb: HEAL_ORB
 var ammo_orbs: Array[HEAL_ORB] = []
 var research_orbs: Array[HEAL_ORB] = []
 var research_count := 0
@@ -50,6 +55,9 @@ var _has_replacement_block := false
 var _ammo_requires_empty_room := false
 var _route: RUN_ROUTE
 var _has_opening_supply := false
+var _difficulty_options: Array[StringName] = DIFFICULTY.defaults()
+var _difficulty_mode := 2.0
+var _opening_supply_at := OPENING_SUPPLY_TICK
 var _opening_ticks := 0
 var _ammo_positions: Array[Vector2] = []
 var _power_ups: Array[HEAL_ORB] = []
@@ -175,6 +183,8 @@ func advance(player: PLAYER, pressed: bool, shoot: bool, simulation_tick: int) -
 		_update_door()
 	field.advance(player.look_origin(), player.aim_angle, pressed, _blocks, enemies, player)
 	if _has_opening_supply:
+		if difficulty_orb != null and player.position.x > INITIAL_ROOM.HEAD_BREAK_X:
+			_remove_opening_orb(difficulty_orb)
 		_advance_opening_supply(simulation_tick)
 	_update_power_ups(player)
 	if weapons != null:
@@ -205,19 +215,60 @@ func _spawn_orb(kind: HEAL_ORB.Kind, at: Vector2, radius: float, launch := Vecto
 			weapon_orb = orb
 		HEAL_ORB.Kind.RESEARCH:
 			research_orbs.append(orb)
+		HEAL_ORB.Kind.DIFFICULTY:
+			difficulty_orb = orb
 	add_child(orb)
+
+
+func set_difficulty_options(selected: Array[StringName]) -> void:
+	_difficulty_options = selected.duplicate()
+	_difficulty_mode = DIFFICULTY.mode(_difficulty_options)
+
+
+func replace_opening_supply() -> void:
+	if not _has_opening_supply:
+		return
+	for orb in _power_ups.duplicate():
+		_remove_opening_orb(orb)
+	# 重发补给等待 11 步。竖井移出补给的时限仍从进入房间开始计算。
+	_opening_supply_at = _opening_ticks + OPENING_SUPPLY_TICK
+
+
+func _remove_opening_orb(orb: HEAL_ORB) -> void:
+	_power_ups.erase(orb)
+	heal_orbs.erase(orb)
+	ammo_orbs.erase(orb)
+	research_orbs.erase(orb)
+	if weapon_orb == orb:
+		weapon_orb = null
+	if difficulty_orb == orb:
+		difficulty_orb = null
+	remove_child(orb)
+	orb.queue_free()
+
+
+func restore_difficulty_orb() -> void:
+	_spawn_orb(HEAL_ORB.Kind.DIFFICULTY, Vector2(-60.0, -950.0), 80.0 / _difficulty_mode ** 1.5)
 
 
 # 默认正式开局用难度模式 2。原版先轻推竖井中的补给，再将滞留的补给移到井口下方。
 func _advance_opening_supply(simulation_tick: int) -> void:
 	_opening_ticks += 1
-	if _opening_ticks == OPENING_SUPPLY_TICK:
-		_spawn_orb(HEAL_ORB.Kind.WEAPON, Vector2(randf_range(2085.0, 2105.0), -2200.0), 35.0)
-		for height in [-2300.0, -2100.0, -2400.0]:
-			_spawn_orb(HEAL_ORB.Kind.HEAL, Vector2(2095.0, height), sqrt(0.35) * 40.0)
-		_spawn_orb(HEAL_ORB.Kind.AMMO, Vector2(2095.0, -2550.0), 17.0)
-		for height in [-2120.0, -2060.0]:
-			_spawn_orb(HEAL_ORB.Kind.RESEARCH, Vector2(2095.0, height), 20.0)
+	if _opening_ticks == _opening_supply_at:
+		if weapons.gun == &"":
+			_spawn_orb(HEAL_ORB.Kind.WEAPON, Vector2(randf_range(2085.0, 2105.0), -2200.0), 35.0)
+		if &"isFewerAmmoHeal" not in _difficulty_options:
+			for height in [-2300.0, -2100.0]:
+				_spawn_orb(HEAL_ORB.Kind.HEAL, Vector2(2095.0, height), sqrt(0.35) * 40.0)
+			if _difficulty_mode <= 2.0:
+				_spawn_orb(HEAL_ORB.Kind.HEAL, Vector2(2095.0, -2400.0), sqrt(0.35) * 40.0)
+				_spawn_orb(HEAL_ORB.Kind.AMMO, Vector2(2095.0, -2550.0), 17.0)
+				_spawn_orb(HEAL_ORB.Kind.RESEARCH, Vector2(2095.0, -2120.0), 20.0)
+			if _difficulty_mode == 1.0:
+				_spawn_orb(HEAL_ORB.Kind.AMMO, Vector2(2095.0, -2600.0), 17.0)
+				_spawn_orb(HEAL_ORB.Kind.RESEARCH, Vector2(2095.0, -2120.0), 20.0)
+		if &"isFewerResearch" not in _difficulty_options:
+			_spawn_orb(HEAL_ORB.Kind.RESEARCH, Vector2(2095.0, -2060.0), 20.0)
 		for orb in _power_ups:
 			orb.lock_rotation = false
 			orb.angular_damp_mode = RigidBody2D.DAMP_MODE_REPLACE
@@ -327,6 +378,9 @@ func _collect_orb(orb: HEAL_ORB, player: PLAYER) -> void:
 		HEAL_ORB.Kind.RESEARCH:
 			research_orbs.erase(orb)
 			research_count += 1
+		HEAL_ORB.Kind.DIFFICULTY:
+			difficulty_orb = null
+			difficulty_requested.emit()
 	remove_child(orb)
 	orb.queue_free()
 
