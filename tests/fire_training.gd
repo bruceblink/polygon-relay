@@ -31,7 +31,7 @@ func _run() -> void:
 		and lesson.enemies[0].position == frozen_position and _game._field_instruction == 1,
 		"The draft pauses mobs and offers two distinct guns"):
 		return
-	var cancel := _game._gun_cards.get_child(0) as Button
+	var cancel := _game._gun_cards.get_child(0).get_child(0) as Button
 	cancel.pressed.emit()
 	await _ticks(3)
 	if not _expect(not paused and lesson.weapons.gun == &"" and lesson.weapon_orb != null

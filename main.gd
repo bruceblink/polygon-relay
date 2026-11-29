@@ -73,11 +73,12 @@ var _exit_outline: PackedVector2Array
 var _exit_position := Vector2.ZERO
 var _settings_path := "user://settings.cfg"
 var _difficulty_options: Array[StringName] = DIFFICULTY_OPTIONS.defaults()
+var _training_attempted := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_load_difficulty_options()
+	_load_gameplay_settings()
 	_cursor = get_viewport().get_mouse_position()
 	_render_setup()
 	_bind_keys(&"walk_left", [KEY_A, KEY_LEFT])
@@ -208,14 +209,16 @@ func _start_campaign(seed_text: String = "") -> void:
 	_set_up_room(0, INITIAL_ROOM.ROOM, false, true)
 
 
-func _load_difficulty_options() -> void:
+func _load_gameplay_settings() -> void:
 	var settings := ConfigFile.new()
 	var error := settings.load(_settings_path)
 	if error == ERR_FILE_NOT_FOUND:
 		return
 	if error != OK:
-		push_warning("Could not load difficulty settings: %s" % error_string(error))
+		push_warning("Could not load gameplay settings: %s" % error_string(error))
 		return
+	var attempted: Variant = settings.get_value("gameplay", "training_attempted", false)
+	_training_attempted = attempted is bool and attempted
 	var stored: Variant = settings.get_value("gameplay", "difficulty_options", DIFFICULTY_OPTIONS.defaults())
 	if not stored is Array:
 		push_warning("Difficulty settings are invalid. Using default options.")
@@ -229,16 +232,16 @@ func _load_difficulty_options() -> void:
 	_difficulty_options = DIFFICULTY_OPTIONS.normalize(selected)
 
 
-func _save_difficulty_options(selected: Array[StringName]) -> bool:
+func _save_gameplay_setting(key: String, value: Variant) -> bool:
 	var settings := ConfigFile.new()
 	var error := settings.load(_settings_path)
 	if error != OK and error != ERR_FILE_NOT_FOUND:
-		push_warning("Could not update difficulty settings: %s" % error_string(error))
+		push_warning("Could not update gameplay setting %s: %s" % [key, error_string(error)])
 		return false
-	settings.set_value("gameplay", "difficulty_options", selected)
+	settings.set_value("gameplay", key, value)
 	error = settings.save(_settings_path)
 	if error != OK:
-		push_warning("Could not save difficulty settings: %s" % error_string(error))
+		push_warning("Could not save gameplay setting %s: %s" % [key, error_string(error)])
 		return false
 	return true
 
@@ -270,7 +273,7 @@ func _confirm_difficulty(selected: Array[StringName]) -> void:
 	if normalized == _difficulty_options:
 		_close_difficulty_menu()
 		return
-	if not _save_difficulty_options(normalized):
+	if not _save_gameplay_setting("difficulty_options", normalized):
 		_difficulty_menu.show_save_error()
 		return
 	_difficulty_options = normalized
@@ -282,6 +285,10 @@ func _confirm_difficulty(selected: Array[StringName]) -> void:
 func _load_room(index: int, advancing: bool = false) -> void:
 	_run_route = null
 	_set_up_room(index, TUTORIAL.ROOMS[index], advancing)
+	# 进入 Crouch 时记录教程尝试。从标题直接选 Crouch 也算。
+	if index == TUTORIAL.CROUCH_INDEX and not _training_attempted:
+		_training_attempted = true
+		_save_gameplay_setting("training_attempted", true)
 
 
 # 训练和正式关复用场景生命周期。教程额外组装共用侧墙、出口顶棚和提示。
@@ -746,18 +753,26 @@ func _show_gun_draft() -> void:
 	for child in _gun_cards.get_children():
 		_gun_cards.remove_child(child)
 		child.queue_free()
-	var cancel := Button.new()
-	var is_opening := _initial_room != null
-	cancel.text = "research (%d)" % _field_training.research_count if is_opening else "cancel"
-	cancel.custom_minimum_size = Vector2(115.0, 36.0)
-	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_style_gun_card(cancel, 18)
-	if is_opening:
-		cancel.visible = _field_training.research_count > 0
-		cancel.pressed.connect(_reroll_gun_draft)
-	else:
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 10)
+	_gun_cards.add_child(actions)
+	if _initial_room != null:
+		var research := Button.new()
+		research.text = "research (%d)" % _field_training.research_count
+		research.custom_minimum_size = Vector2(150.0, 36.0)
+		research.disabled = _field_training.research_count == 0
+		_style_gun_card(research, 18)
+		research.pressed.connect(_reroll_gun_draft)
+		actions.add_child(research)
+	# 第一次正式开局且没有武器时，只有尝试过教程的玩家可以放弃选枪。
+	if _initial_room == null or _training_attempted or _field_training.weapons.gun != &"":
+		var cancel := Button.new()
+		cancel.text = "cancel"
+		cancel.custom_minimum_size = Vector2(115.0, 36.0)
+		_style_gun_card(cancel, 18)
 		cancel.pressed.connect(_finish_gun_draft.bind(&""))
-	_gun_cards.add_child(cancel)
+		actions.add_child(cancel)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	_gun_cards.add_child(row)
@@ -788,6 +803,7 @@ func _style_gun_card(button: Button, font_size: int) -> void:
 	button.add_theme_color_override("font_color", Color("#252535"))
 	button.add_theme_color_override("font_hover_color", Color("#252535"))
 	button.add_theme_color_override("font_pressed_color", Color("#252535"))
+	button.add_theme_color_override("font_disabled_color", Color("#747980"))
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#eeeef5")
 	style.border_color = Color("#99a0ad")
@@ -796,6 +812,9 @@ func _style_gun_card(button: Button, font_size: int) -> void:
 	style.content_margin_left = 10.0
 	style.content_margin_right = 10.0
 	button.add_theme_stylebox_override("normal", style)
+	var disabled := style.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color("#dfe1e6")
+	button.add_theme_stylebox_override("disabled", disabled)
 	var hover := style.duplicate() as StyleBoxFlat
 	hover.bg_color = Color("#dce7f2")
 	button.add_theme_stylebox_override("hover", hover)

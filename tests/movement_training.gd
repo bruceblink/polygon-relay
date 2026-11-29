@@ -3,8 +3,13 @@ extends SceneTree
 const GAME := preload("res://main.gd")
 const SCENE := preload("res://main.tscn")
 const PLAYER := preload("res://player.gd")
+const DIFFICULTY := preload("res://difficulty_options.gd")
 
 var _game: GAME
+var _settings_path: String
+var _retained_difficulty_options: Array[StringName] = [
+	&"isHalfDamage", &"isDoubleDamageTaken", &"isMobTier23", &"isSecondBoss",
+]
 
 
 func _initialize() -> void:
@@ -12,19 +17,53 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	_game = SCENE.instantiate() as GAME
-	root.add_child(_game)
-	if not await _check_flow() or not await _check_jump_and_recovery() or not await _check_flat_movement():
+	_settings_path = "user://movement-training-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var settings := ConfigFile.new()
+	settings.set_value("gameplay", "difficulty_options", _retained_difficulty_options)
+	if not _expect(settings.save(_settings_path) == OK, "The isolated gameplay settings can be written"):
+		_remove_settings_file()
 		quit(1)
 		return
+	_game = SCENE.instantiate() as GAME
+	_game._settings_path = _settings_path
+	root.add_child(_game)
+	await process_frame
+	if not await _check_direct_training_does_not_mark() or not await _check_flow() \
+		or not await _check_jump_and_recovery() or not await _check_flat_movement() \
+		or not await _check_settings_reload():
+		_remove_settings_file()
+		quit(1)
+		return
+	_remove_settings_file()
 	print("Movement training passed: input, pause, crouch, jump, recovery and progression.")
 	quit()
+
+
+func _check_direct_training_does_not_mark() -> bool:
+	_game._title.training_requested.emit(2)
+	await _ticks(5)
+	var settings := ConfigFile.new()
+	if not _expect(not _game._training_attempted and settings.load(_settings_path) == OK
+		and settings.get_value("gameplay", "training_attempted", false) == false,
+		"Opening Jump directly does not mark a Crouch training attempt"):
+		return false
+	_tap(KEY_ESCAPE)
+	await _ticks(1)
+	return _expect(_game._room_index == -1 and _game._title.visible,
+		"Escape returns from directly opened training to the title")
 
 
 func _check_flow() -> bool:
 	_tap(KEY_ENTER)
 	await _ticks(20)
-	if not _expect(_game._room_index == 0, "Enter opens Walk"):
+	if not _expect(_game._room_index == 0 and not _game._training_attempted,
+		"Enter opens Walk without marking a Crouch attempt"):
+		return false
+	var initial_settings := ConfigFile.new()
+	if not _expect(initial_settings.load(_settings_path) == OK
+		and initial_settings.get_value("gameplay", "training_attempted", false) == false
+		and _stored_difficulty_options(initial_settings) == _retained_difficulty_options,
+		"Walk leaves the attempt unset and retains the existing difficulty options"):
 		return false
 	_tap(KEY_P)
 	var paused_position := _game._player.position
@@ -34,7 +73,12 @@ func _check_flow() -> bool:
 		return false
 	_tap(KEY_P)
 	await _until_room_changes(0, 550)
-	if not _expect(_game._room_index == 1, "Walk completes through the exit"):
+	var crouch_settings := ConfigFile.new()
+	if not _expect(_game._room_index == 1 and _game._training_attempted
+		and crouch_settings.load(_settings_path) == OK
+		and crouch_settings.get_value("gameplay", "training_attempted", false) == true
+		and _stored_difficulty_options(crouch_settings) == _retained_difficulty_options,
+		"Completing Walk into Crouch records the attempt and preserves difficulty options"):
 		return false
 
 	await _ticks(180)
@@ -70,6 +114,33 @@ func _check_flow() -> bool:
 	await _until_room_changes(2, 230)
 	_key(KEY_D, false)
 	return _expect(_game._room_index == 3, "Jump advances to Hold")
+
+
+func _check_settings_reload() -> bool:
+	_game.queue_free()
+	await process_frame
+	_game = SCENE.instantiate() as GAME
+	_game._settings_path = _settings_path
+	root.add_child(_game)
+	await process_frame
+	var settings := ConfigFile.new()
+	return _expect(_game._training_attempted and settings.load(_settings_path) == OK
+		and settings.get_value("gameplay", "training_attempted", false) == true
+		and _game._difficulty_options == _retained_difficulty_options
+		and _stored_difficulty_options(settings) == _retained_difficulty_options,
+		"A fresh scene on the same settings path loads the Crouch attempt and difficulty options")
+
+
+func _stored_difficulty_options(settings: ConfigFile) -> Array[StringName]:
+	var options: Array[StringName] = []
+	for key: Variant in settings.get_value("gameplay", "difficulty_options", DIFFICULTY.defaults()):
+		options.append(StringName(key))
+	return options
+
+
+func _remove_settings_file() -> void:
+	if not _settings_path.is_empty() and FileAccess.file_exists(_settings_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_settings_path))
 
 
 func _check_jump_and_recovery() -> bool:

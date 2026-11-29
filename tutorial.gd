@@ -1,5 +1,6 @@
 extends RefCounted
 
+const CROUCH_INDEX := 1
 const FIELD_ROOM_TERRAIN := [
 	Rect2(10, -10, 100, 20), Rect2(-250, 50, 3500, 1750),
 	Rect2(-200, 0, 950, 100), Rect2(1575, 0, 500, 100), Rect2(-250, -2800, 3500, 2200),

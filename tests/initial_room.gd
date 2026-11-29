@@ -5,6 +5,7 @@ const SCENE := preload("res://main.tscn")
 const ORB := preload("res://heal_orb.gd")
 
 var _game: GAME
+var _settings_path: String
 
 
 func _initialize() -> void:
@@ -15,7 +16,8 @@ func _run() -> void:
 	seed(59321)
 	root.size = Vector2i(960, 540)
 	_game = SCENE.instantiate() as GAME
-	_game._settings_path = "user://initial-room-test-%d.cfg" % Time.get_ticks_usec()
+	_settings_path = "user://initial-room-test-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	_game._settings_path = _settings_path
 	root.add_child(_game)
 	await process_frame
 	await process_frame
@@ -57,10 +59,7 @@ func _run() -> void:
 	if not _expect(_game._field_training.difficulty_orb == null,
 		"Breaking the head cable removes the unused difficulty orb"):
 		return
-	var escape := InputEventKey.new()
-	escape.keycode = KEY_ESCAPE
-	escape.pressed = true
-	root.push_input(escape, true)
+	root.push_input(_escape_press(), true)
 	if not _expect(_game._title.visible and _game._run_route == null and _game._initial_room == null,
 		"Returning to the title discards the opening room and route"):
 		return
@@ -72,7 +71,10 @@ func _run() -> void:
 		return
 	if not await _walk_to_supply():
 		return
-	print("Initial room passed: title entries, route, terrain, cables, zoom, falling supply, draft and research.")
+	if not await _check_cancel_after_training():
+		return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_settings_path))
+	print("Initial room passed: title entries, route, terrain, cables, zoom, falling supply, draft, research and cancel.")
 	quit()
 
 
@@ -131,7 +133,12 @@ func _check_supply() -> bool:
 		"The weapon orb pauses the opening room and offers two choices"):
 		return false
 	var first_offer := room.weapon_choices.duplicate()
-	var reroll := _game._gun_cards.get_child(0) as Button
+	var actions := _game._gun_cards.get_child(0) as HBoxContainer
+	var reroll := actions.get_child(0) as Button
+	root.push_input(_escape_press(), true)
+	if not _expect(actions.get_child_count() == 1 and paused and room.weapon_choices == first_offer,
+		"The first unarmed run hides cancel and Escape leaves the draft open"):
+		return false
 	for _tick in 15:
 		await process_frame
 	_click(reroll.get_global_rect().get_center())
@@ -212,6 +219,35 @@ func _walk_to_supply() -> bool:
 		"An equipped gun receives rounds from the original ammo supply")
 
 
+func _check_cancel_after_training() -> bool:
+	_game._load_room(_game.TUTORIAL.CROUCH_INDEX)
+	_game._start_campaign("1")
+	var room := _game._field_training
+	for _tick in 25:
+		await physics_frame
+	_place_in_reach(room.weapon_orb, 35.0)
+	await _collect(room.weapon_orb.position)
+	for _tick in 15:
+		await process_frame
+	var actions := _game._gun_cards.get_child(0) as HBoxContainer
+	if not _expect(paused and actions.get_child_count() == 2,
+		"After entering Crouch, the unarmed opening draft offers cancel beside research"):
+		return false
+	var research := actions.get_child(0) as Button
+	var cancel := actions.get_child(1) as Button
+	if not _expect(research.disabled and cancel.text == "cancel", "The two draft actions have independent availability"):
+		return false
+	_click(research.get_global_rect().get_center())
+	if not _expect(paused and room.research_count == 0, "Exhausted research cannot reroll"):
+		return false
+	_click(cancel.get_global_rect().get_center())
+	for _tick in 3:
+		await physics_frame
+	return _expect(not paused and not _game._gun_draft.visible and room.weapon_choices.is_empty()
+		and room.weapons.gun == &"" and room.weapon_orb == null,
+		"Cancel resumes the opening room without a weapon or a replacement orb")
+
+
 func _collect(at: Vector2) -> void:
 	Input.action_press(&"field")
 	await _aim_at(at)
@@ -238,8 +274,17 @@ func _click(at: Vector2) -> void:
 	root.push_input(event, true)
 
 
+func _escape_press() -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = KEY_ESCAPE
+	event.pressed = true
+	return event
+
+
 func _expect(condition: bool, description: String) -> bool:
 	if not condition:
+		if FileAccess.file_exists(_settings_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(_settings_path))
 		push_error(description)
 		quit(1)
 	return condition
