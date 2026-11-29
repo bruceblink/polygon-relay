@@ -4,6 +4,7 @@ const PLAYER := preload("res://player.gd")
 const TITLE := preload("res://title.gd")
 const TUTORIAL := preload("res://tutorial.gd")
 const INITIAL_ROOM := preload("res://initial_room.gd")
+const EXIT_RIPPLE := preload("res://exit_ripple.gd")
 const RUN_ROUTE := preload("res://run_route.gd")
 const FIELD_TRAINING := preload("res://field_training.gd")
 const DEFLECT_TRAINING := preload("res://deflect_training.gd")
@@ -69,7 +70,7 @@ var _health_bar_from := 0.0
 var _health_bar_width := 0.0
 var _health_bar_age := 1.0
 var _entrance_outline: PackedVector2Array
-var _exit_outline: PackedVector2Array
+var _exit_ripple: EXIT_RIPPLE
 var _exit_position := Vector2.ZERO
 var _settings_path := "user://settings.cfg"
 var _difficulty_options: Array[StringName] = DIFFICULTY_OPTIONS.defaults()
@@ -342,7 +343,7 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 		_deflect_training.setup(spawn, _player)
 	_entrance_outline = _arch(spawn + Vector2(-50.0, 20.0), 30.0, 170.0)
 	_exit_position = _room.get("exit", TUTORIAL.EXIT)
-	_exit_outline = _arch(_exit_position, _room.get("exit_bottom", 20.0), 170.6667)
+	_exit_ripple = EXIT_RIPPLE.new(_exit_position, _room.get("exit_bottom", 20.0))
 	_player.respawn(spawn)
 	if initial:
 		_initial_room = INITIAL_ROOM.new()
@@ -426,6 +427,7 @@ func _physics_process(_delta: float) -> void:
 			return
 		if _difficulty_menu.visible:
 			return
+	_exit_ripple.advance(_player.position, _player.look_origin(), _player.motion)
 	if _training_finish_age < 0.0 and _update_exit():
 		if _initial_room != null:
 			return
@@ -619,8 +621,9 @@ func _draw_foreground() -> void:
 	if _room.has("shadow"):
 		_foreground.draw_rect(_room.shadow, Color(0.0, 0.0, 0.0, 0.2))
 	var progress := float(_exit_ticks) / EXIT_TICKS
-	_foreground.draw_colored_polygon(_exit_outline, Color(0.0, 0.70, 0.70, 0.2 + progress * 0.45))
-	_foreground.draw_polyline(_exit_outline, Color("#003333"), 2.0, true)
+	var exit_outline := _exit_ripple.outline()
+	_foreground.draw_colored_polygon(exit_outline, Color(0.0, 0.70, 0.70, 0.2 + progress * 0.45))
+	_foreground.draw_polyline(exit_outline, Color("#003333"), 2.0, true)
 
 
 func _arch(origin: Vector2, bottom: float, top_control: float) -> PackedVector2Array:

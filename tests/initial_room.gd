@@ -27,7 +27,7 @@ func _run() -> void:
 		and _game._run_route.levels.front() == &"initial" and _game._run_route.levels.size() == 14,
 		"The real title button starts a fresh regular route in initial"):
 		return
-	if not _expect(_game._exit_position == Vector2(2800, -325) and _game._exit_outline[0].y == -300.0
+	if not _expect(_game._exit_position == Vector2(2800, -325) and _game._exit_ripple.rest_outline[0].y == -300.0
 		and _game._terrain.get_child_count() == 23 and _game._field_training.player_health == 0.25,
 		"The original terrain, exit shelf and starting health are present"):
 		return
