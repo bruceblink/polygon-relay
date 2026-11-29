@@ -9,6 +9,9 @@ const RUN_ROUTE := preload("res://run_route.gd")
 const SKYSCRAPERS := preload("res://skyscrapers.gd")
 const CORRIDOR := preload("res://corridor.gd")
 const SATELLITE := preload("res://satellite.gd")
+const REACTOR := preload("res://reactor.gd")
+const SUBWAY := preload("res://subway.gd")
+const FINAL := preload("res://final.gd")
 const CAMPAIGN_ELEVATOR := preload("res://campaign_elevator.gd")
 const CORRIDOR_MECHANISMS := preload("res://corridor_mechanisms.gd")
 const CAMPAIGN_ENEMIES := preload("res://campaign_enemies.gd")
@@ -264,6 +267,12 @@ func _advance_campaign() -> void:
 			room = CORRIDOR.room(_run_route.prefers_mirrored_levels)
 		&"satellite":
 			room = SATELLITE.room(_run_route.prefers_mirrored_levels)
+		&"reactor":
+			room = REACTOR.room(_run_route.prefers_mirrored_levels)
+		&"subway":
+			room = SUBWAY.room(_run_route.prefers_mirrored_levels)
+		&"final":
+			room = FINAL.room(_run_route.prefers_mirrored_levels)
 	if room.is_empty():
 		_campaign_notice.text = "Level unavailable: %s" % next_level
 		_campaign_notice.show()
