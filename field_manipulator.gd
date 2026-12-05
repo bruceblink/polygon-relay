@@ -261,9 +261,13 @@ func _draw() -> void:
 	if is_instance_valid(target):
 		var corners := target.global_transform * target.vertices
 		draw_colored_polygon(corners, Color(0.74, 0.84, 0.9, 0.6))
+		var eye := _origin + _aim * 15.0
 		for index in corners.size():
-			draw_colored_polygon(PackedVector2Array([_origin + _aim * 15.0,
-				corners[index], corners[(index + 1) % corners.size()]]), Color(0.43, 0.67, 0.78, 0.23))
+			var first := corners[index]
+			var next := corners[(index + 1) % corners.size()]
+			# 力场起点与方块边共线时，三角形没有可绘制的面积。
+			if absf((first - eye).cross(next - eye)) > 0.1:
+				draw_colored_polygon(PackedVector2Array([eye, first, next]), Color(0.43, 0.67, 0.78, 0.23))
 		if holding and charge > 0.0:
 			_draw_throw_preview(corners)
 
