@@ -4,7 +4,7 @@
 
 本文是 Polygon Relay 当前使用的后续开发计划。`docs/01-godot-reimplementation.md` 保留第一阶段的历史过程和基准说明。当前工作以本文为执行顺序和验收记录入口。
 
-当前基线是提交 `ecd452e`。本地 `main` 与 `origin/main` 一致，工作区在计划更新前保持干净。项目使用 Godot 4.7.2 stable 和类型化 GDScript。
+后续工作从提交 `ecd452e` 开始。项目使用 Godot 4.7.2 stable 和类型化 GDScript。
 
 ## 名称和范围
 
@@ -22,8 +22,8 @@
 | 训练流程 | `tests/` 中 15 个训练和菜单测试 | 已完成本地规则验收 |
 | 正式开局 | `initial`、开局补给、难度选项、武器草案、出口选择 | 已完成本地规则验收 |
 | 正式战斗 | Starter、Hopper、Exploder、Shooter、Spinner、Springer、Spawner、三类已实现 Boss、护盾和敌弹 | 已完成本地规则验收 |
-| 正式地图 | `skyscrapers`、`corridor`、`satellite`、原创 `reactor`、`subway`、`final` | 已接入路线和专项测试 |
-| 自动回归 | 34 个 Godot 测试脚本，固定 60 步每秒执行 | 已通过 |
+| 正式地图 | `skyscrapers`、`corridor`、`satellite`、原创 `reactor`、`subway`、`final`，以及下表列出的新增地图 | 已接入路线和专项测试 |
+| 自动回归 | 35 个 Godot 测试脚本，固定 60 步每秒执行 | 已通过 |
 | 构建 | Universal macOS Debug 应用，包含 arm64 和 x86_64 | 已通过本机导出和启动检查 |
 
 当前产物和测试证明本地规则、地图接入和构建流程可运行。Windows 实际窗口、浏览器原版逐步轨迹、完整随机地图池、社区菜单、关卡编辑器和自动驾驶仍未完成验收。
@@ -38,11 +38,21 @@
 
 1. 新增独立地图数据脚本。定义正向和镜像的出生点、出口、碰撞区域、动态方块、敌群点位、补给点和 Boss 点位。
 2. 在 `main.gd` 注册地图入口。保留生命、能量、武器、弹药、研究和手持方块的跨关状态。
-3. 新增 `tests/<level>.gd`。检查静态几何、镜像、路线索引、敌群、补给、出口和掉出地图后的恢复。
+3. 新增 `tests/<level>.gd`。检查静态几何、镜像、路线索引、敌群、补给和掉出地图后的恢复。使用方向和射击输入，确认角色移动、敌人死亡清理、玩家进入出口后自然换关。
 4. 用固定种子执行该地图测试和全部回归。
 5. 单独提交并推送。提交只包含本地图、测试、必要文档和入口注册。
 
-首批候选按正式路线实际阻塞情况选择。优先地图是 `office`、`warehouse`、`highrise` 和 `substructure`。每完成一张地图，更新本文件的证据表和剩余候选表。
+首批候选为 `office`、`warehouse`、`highrise` 和 `substructure`。每完成一张地图，更新下表。
+
+| 地图 | 固定种子与验收证据 | 待对照 |
+| --- | --- | --- |
+| `substructure` | 种子 `266` 正向进入，下关为 `skyscrapers`。种子 `77` 镜像进入，下关为 `satellite`。两条路线均验证移动、钉弹击杀和自然换关。正向另测十束激光中的入口激光、方块遮挡、预警、受伤、弹射和掉落恢复。 | 使用固定补给和已实现首领。镜像与四块可搬运方块为 Godot 版设计。专项用地图内测试点覆盖交战和出口，完整地图行走仍待核验。 |
+
+| 剩余候选 | 地图 |
+| --- | --- |
+| 首批普通地图 | `office`、`warehouse`、`highrise` |
+| 其余普通地图 | `labs`、`rooftops`、`aerie`、`sewers`、`testChamber`、`pavilion`、`lock`、`towers`、`flocculation`、`gravitron`、`furnace`、`superstructure`、`HVAC`、`chute`、`refinery` |
+| 后段分支地图 | `interferometer`、`factory`、`reservoir` |
 
 验收条件如下。
 

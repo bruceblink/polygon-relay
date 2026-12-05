@@ -3,6 +3,8 @@ extends "res://game_view.gd"
 const SKYSCRAPERS := preload("res://skyscrapers.gd")
 const CORRIDOR := preload("res://corridor.gd")
 const SATELLITE := preload("res://satellite.gd")
+const SUBSTRUCTURE := preload("res://substructure.gd")
+const SUBSTRUCTURE_LASERS := preload("res://substructure_lasers.gd")
 const REACTOR := preload("res://reactor.gd")
 const SUBWAY := preload("res://subway.gd")
 const FINAL := preload("res://final.gd")
@@ -20,6 +22,7 @@ var _deflect_training: DEFLECT_TRAINING
 var _campaign_enemies := CAMPAIGN_ENEMIES.new()
 var _corridor_mechanisms: CORRIDOR_MECHANISMS
 var _campaign_elevators: Array[CAMPAIGN_ELEVATOR] = []
+var _substructure_lasers: SUBSTRUCTURE_LASERS
 var _simulation_tick := 600
 var _jump_queued := false
 var _field_queued := false
@@ -152,6 +155,8 @@ func _advance_campaign() -> void:
 			room = CORRIDOR.room(_run_route.prefers_mirrored_levels)
 		&"satellite":
 			room = SATELLITE.room(_run_route.prefers_mirrored_levels)
+		&"substructure":
+			room = SUBSTRUCTURE.room(_run_route.prefers_mirrored_levels)
 		&"reactor":
 			room = REACTOR.room(_run_route.prefers_mirrored_levels)
 		&"subway":
@@ -350,6 +355,12 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 			_field_training.restore_campaign_state(campaign_state)
 			_field_training.spawn_campaign_enemies(_room.encounter, _simulation_tick, _room.get("mob_shields", false), _room.direction)
 			_field_training.spawn_campaign_supply(_room)
+			if room.title == "substructure":
+				# 激光随地形销毁，并复用正式战斗的伤害保护时间。
+				_substructure_lasers = SUBSTRUCTURE_LASERS.new()
+				_substructure_lasers.setup(room.direction, index)
+				_substructure_lasers.player_hit.connect(_field_training._hurt_by_beam.bind(91))
+				_terrain.add_child(_substructure_lasers)
 	elif _room.has("projectile_lane"):
 		_deflect_training = DEFLECT_TRAINING.new()
 		add_child(_deflect_training)
@@ -379,6 +390,7 @@ func _close_terrain() -> void:
 	_difficulty_menu.hide()
 	_opening_exit.hide()
 	_campaign_notice.hide()
+	_substructure_lasers = null
 	if _corridor_mechanisms != null:
 		remove_child(_corridor_mechanisms)
 		_corridor_mechanisms.queue_free()
@@ -454,6 +466,8 @@ func _physics_process(delta: float) -> void:
 			_field_training.advance(_player, field_pressed, fire_pressed, _simulation_tick)
 			if _corridor_mechanisms != null:
 				_corridor_mechanisms.clear_blocks(_player, _field_training)
+			if _substructure_lasers != null:
+				_substructure_lasers.advance(_simulation_tick)
 			if _run_route != null and _field_training.player_health < 0.0:
 				_field_training.player_health = 0.0
 				_campaign_notice.hide()
