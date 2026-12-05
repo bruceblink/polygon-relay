@@ -77,7 +77,7 @@ static func room(reversed: bool, mirrored: bool) -> Dictionary:
 		"exit_bottom": 20.0, "zoom": 1400.0, "world_color": Color("#e0e5e0"), "direction": direction,
 		"background": background, "foreground": foreground,
 		"fall_mode": &"campaign_default", "block_cleanup_y": INF,
-		"block_fall_height": 6000.0, "starting_supply": Vector2(-525.0, -700.0),
+		"block_fall_height": 6000.0, "starting_supply": Vector2(-525.0 * direction, -700.0),
 		"early_supply": true, "debris_heal": [], "debris_ammo": [], "mob_spots": MOB_SPOTS,
 		"boss_spots": [Vector2(2800, -1400), Vector2(2200, -450), Vector2(2850, -80)],
 		"boss_choices": [[&"shooterBoss", &"shieldingBoss", &"revolutionBoss"],

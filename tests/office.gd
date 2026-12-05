@@ -48,6 +48,11 @@ func _check_layout() -> bool:
 		and forward.field_puzzle.door_travel == 355.0 and forward.field_puzzle.door_step == 1.5,
 		"The button and source sliding-door parameters are declared"):
 		return false
+	# 补给点使用地图坐标，进入镜像关时也需随地形翻转。
+	if not _expect(forward.starting_supply == Vector2(-525, -700)
+		and mirrored.starting_supply == Vector2(525, -700),
+		"Office places the starting supply on the corresponding side of the mirrored terrain"):
+		return false
 	for index in forward.terrain.size():
 		var rect: Rect2 = forward.terrain[index]
 		if not _expect(mirrored.terrain[index] == Rect2(-rect.end.x, rect.position.y, rect.size.x, rect.size.y),
@@ -67,23 +72,18 @@ func _play_seed(seed_text: String, mirrored: bool) -> bool:
 		return false
 	_game._start_campaign(seed_text)
 	var route := _game._run_route
-	var office_index := 1
-	if not _expect(route.prefers_mirrored_levels == mirrored and route.levels[office_index] == &"office",
-		"Seed %s selects Office at route index %d" % [seed_text, office_index]):
-		return false
-	if not _expect(route.levels[2] == &"skyscrapers",
-		"Office continues into an implemented map"):
+	if not _expect(route.prefers_mirrored_levels == mirrored and route.levels[1] == &"office"
+		and route.levels[2] == &"skyscrapers", "Seed %s selects Office then Skyscrapers" % seed_text):
 		return false
 	_game._field_training.player_health = 0.72
 	_game._field_training.weapons.equip(&"shotgun")
 	_game._field_training.weapons.ammo = 7
-	_game._player.respawn(_game._exit_position + Vector2(50, -75))
 	if not await _reach_index(1):
 		return false
-	if not _expect(_game._room_index == office_index and _game._room.title == "office"
+	if not _expect(_game._room.title == "office"
 		and _game._run_route == route and _game._player.position == _game._room.spawn
 		and _game._field_training.weapons.gun == &"shotgun" and _game._field_training.weapons.ammo == 7,
-		"Real exits from the formal opening and prior maps load Office and carry the starting kit"):
+		"The formal opening exit loads Office and carries the starting kit"):
 		return false
 	if not await _move_and_kill(mirrored) or not await _press_button_and_exit():
 		return false
