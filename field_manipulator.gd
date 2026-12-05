@@ -267,7 +267,9 @@ func _draw() -> void:
 			var next := corners[(index + 1) % corners.size()]
 			# 力场起点与方块边共线时，三角形没有可绘制的面积。
 			if absf((first - eye).cross(next - eye)) > 0.1:
-				draw_colored_polygon(PackedVector2Array([eye, first, next]), Color(0.43, 0.67, 0.78, 0.23))
+				# 三个顶点已构成单个三角形，直接提交以避免大坐标下的多边形分割误差。
+				draw_primitive(PackedVector2Array([eye, first, next]),
+					PackedColorArray([Color(0.43, 0.67, 0.78, 0.23)]), PackedVector2Array())
 		if holding and charge > 0.0:
 			_draw_throw_preview(corners)
 
