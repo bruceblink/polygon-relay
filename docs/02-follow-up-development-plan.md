@@ -23,7 +23,7 @@
 | 正式开局 | `initial`、开局补给、难度选项、武器草案、出口选择 | 已完成本地规则验收 |
 | 正式战斗 | Starter、Hopper、Exploder、Shooter、Spinner、Springer、Spawner、三类已实现 Boss、护盾和敌弹 | 已完成本地规则验收 |
 | 正式地图 | `skyscrapers`、`corridor`、`satellite`、原创 `reactor`、`subway`、`final`，以及下表列出的新增地图 | 已接入路线和专项测试 |
-| 自动回归 | 38 个 Godot 测试脚本，固定 60 步每秒执行 | 已通过 |
+| 自动回归 | 39 个 Godot 测试脚本，固定 60 步每秒执行 | 已通过 |
 | 构建 | macOS Debug 应用和资源包 | 已通过本机导出和 arm64 启动检查 |
 
 当前产物和测试证明本地规则、地图接入和构建流程可运行。Windows 实际窗口、浏览器原版逐步轨迹、完整随机地图池、社区菜单、关卡编辑器和自动驾驶仍未完成验收。
@@ -50,10 +50,11 @@
 | `warehouse` | 种子 `109` 从正式首关进入正向 Warehouse，移动并射击击杀敌人，再走进出口抵达 Satellite。测试覆盖镜像几何、三部电梯、补给、掉落恢复、跨关状态和返回标题。 | 固定采用三部自动电梯。绳索和配重变体待实现。交战和出关使用地图内测试点，完整地图行走待核验。 |
 | `highrise` | 种子 `188` 正向进入，种子 `652` 镜像进入。两条路线均验证地面移动、钉弹击杀、两部电梯、掉落恢复和自然进入 Corridor。生命、装备、弹药、研究与手持方块保留。 | 两部电梯自动往返。原版使用开关控制。补给使用固定点位，交战和出关使用地图内测试点。 |
 | `substructure` | 种子 `266` 正向进入，下关为 `skyscrapers`。种子 `77` 镜像进入，下关为 `satellite`。两条路线均验证移动、钉弹击杀和自然换关。正向另测十束激光中的入口激光、方块遮挡、预警、受伤、弹射和掉落恢复。 | 使用固定补给和已实现首领。镜像与四块可搬运方块为 Godot 版设计。专项用地图内测试点覆盖交战和出口，完整地图行走仍待核验。 |
+| `rooftops` | 种子 `52` 正向进入，下关为 Highrise。种子 `386` 镜像进入，下关为 Warehouse。两条路线均验证屋顶移动、钉弹击杀和残骸、电梯、掉落恢复、自然换关、装备保留和返回标题。 | 使用原版常见入口布局和通用掉落恢复。原版反向入口与碎屑抽样细节待对照。交战和出关使用地图内测试点。 |
 
 | 剩余候选 | 地图 |
 | --- | --- |
-| 其余普通地图 | `labs`、`rooftops`、`aerie`、`sewers`、`testChamber`、`pavilion`、`lock`、`towers`、`flocculation`、`gravitron`、`furnace`、`superstructure`、`HVAC`、`chute`、`refinery` |
+| 其余普通地图 | `labs`、`aerie`、`sewers`、`testChamber`、`pavilion`、`lock`、`towers`、`flocculation`、`gravitron`、`furnace`、`superstructure`、`HVAC`、`chute`、`refinery` |
 | 后段分支地图 | `interferometer`、`factory`、`reservoir` |
 
 验收条件如下。

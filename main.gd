@@ -3,6 +3,7 @@ extends "res://game_view.gd"
 const SKYSCRAPERS := preload("res://skyscrapers.gd")
 const CORRIDOR := preload("res://corridor.gd")
 const SATELLITE := preload("res://satellite.gd")
+const ROOFTOPS := preload("res://rooftops.gd")
 const OFFICE := preload("res://office.gd")
 const WAREHOUSE := preload("res://warehouse.gd")
 const HIGHRISE := preload("res://highrise.gd")
@@ -158,6 +159,8 @@ func _advance_campaign() -> void:
 			room = CORRIDOR.room(_run_route.prefers_mirrored_levels)
 		&"satellite":
 			room = SATELLITE.room(_run_route.prefers_mirrored_levels)
+		&"rooftops":
+			room = ROOFTOPS.room(_run_route.prefers_mirrored_levels)
 		&"office":
 			# 入口朝向使用独立随机数，镜像仍由正式路线的种子决定。
 			room = OFFICE.room(randf() >= 0.8, _run_route.prefers_mirrored_levels)
