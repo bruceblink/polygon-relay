@@ -46,11 +46,12 @@
 
 | 地图 | 固定种子与验收证据 | 待对照 |
 | --- | --- | --- |
+| `warehouse` | 种子 `109` 从正式首关进入正向 Warehouse，移动并射击击杀敌人，再走进出口抵达 Satellite。测试覆盖镜像几何、三部电梯、补给、掉落恢复、跨关状态和返回标题。 | 固定采用三部自动电梯。绳索和配重变体待实现。交战和出关使用地图内测试点，完整地图行走待核验。 |
 | `substructure` | 种子 `266` 正向进入，下关为 `skyscrapers`。种子 `77` 镜像进入，下关为 `satellite`。两条路线均验证移动、钉弹击杀和自然换关。正向另测十束激光中的入口激光、方块遮挡、预警、受伤、弹射和掉落恢复。 | 使用固定补给和已实现首领。镜像与四块可搬运方块为 Godot 版设计。专项用地图内测试点覆盖交战和出口，完整地图行走仍待核验。 |
 
 | 剩余候选 | 地图 |
 | --- | --- |
-| 首批普通地图 | `office`、`warehouse`、`highrise` |
+| 首批普通地图 | `office`、`highrise` |
 | 其余普通地图 | `labs`、`rooftops`、`aerie`、`sewers`、`testChamber`、`pavilion`、`lock`、`towers`、`flocculation`、`gravitron`、`furnace`、`superstructure`、`HVAC`、`chute`、`refinery` |
 | 后段分支地图 | `interferometer`、`factory`、`reservoir` |
 

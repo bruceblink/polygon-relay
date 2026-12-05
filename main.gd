@@ -3,6 +3,7 @@ extends "res://game_view.gd"
 const SKYSCRAPERS := preload("res://skyscrapers.gd")
 const CORRIDOR := preload("res://corridor.gd")
 const SATELLITE := preload("res://satellite.gd")
+const WAREHOUSE := preload("res://warehouse.gd")
 const SUBSTRUCTURE := preload("res://substructure.gd")
 const SUBSTRUCTURE_LASERS := preload("res://substructure_lasers.gd")
 const REACTOR := preload("res://reactor.gd")
@@ -155,6 +156,8 @@ func _advance_campaign() -> void:
 			room = CORRIDOR.room(_run_route.prefers_mirrored_levels)
 		&"satellite":
 			room = SATELLITE.room(_run_route.prefers_mirrored_levels)
+		&"warehouse":
+			room = WAREHOUSE.room(_run_route.prefers_mirrored_levels)
 		&"substructure":
 			room = SUBSTRUCTURE.room(_run_route.prefers_mirrored_levels)
 		&"reactor":
