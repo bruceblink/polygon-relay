@@ -50,6 +50,8 @@ var button_pressed: bool:
 var _player: PLAYER
 var _button: Vector2
 var _door_rect: Rect2
+var _door_travel := DOOR_TRAVEL
+var _door_step := DOOR_STEP
 var _replacement_center: Vector2
 var _block_shape := PackedVector2Array()
 var _cleanup_y := -INF
@@ -106,6 +108,9 @@ func setup(room: Dictionary, terrain: StaticBody2D, player: PLAYER, levels_clear
 		terrain.add_child(button_base)
 	if data.has("door"):
 		_door_rect = data.door
+		# 关卡可指定门的行程和每次更新的位移。省略时沿用训练设置。
+		_door_travel = data.get("door_travel", DOOR_TRAVEL)
+		_door_step = data.get("door_step", DOOR_STEP)
 		door = AnimatableBody2D.new()
 		door.collision_layer = FIELD.BLOCK_LAYER
 		door.collision_mask = 0
@@ -526,9 +531,9 @@ func _update_button(player: PLAYER) -> void:
 func _update_door() -> void:
 	var closed_y := _door_rect.get_center().y
 	if _pressed:
-		door.position.y = move_toward(door.position.y, closed_y - DOOR_TRAVEL, DOOR_STEP)
+		door.position.y = move_toward(door.position.y, closed_y - _door_travel, _door_step)
 		return
-	var next_y := move_toward(door.position.y, closed_y, DOOR_STEP)
+	var next_y := move_toward(door.position.y, closed_y, _door_step)
 	if next_y == door.position.y:
 		return
 	var probe := PhysicsShapeQueryParameters2D.new()

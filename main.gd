@@ -19,7 +19,7 @@ var _terrain: StaticBody2D
 var _deflect_training: DEFLECT_TRAINING
 var _campaign_enemies := CAMPAIGN_ENEMIES.new()
 var _corridor_mechanisms: CORRIDOR_MECHANISMS
-var _campaign_elevator: CAMPAIGN_ELEVATOR
+var _campaign_elevators: Array[CAMPAIGN_ELEVATOR] = []
 var _simulation_tick := 600
 var _jump_queued := false
 var _field_queued := false
@@ -326,11 +326,13 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 		_corridor_mechanisms = CORRIDOR_MECHANISMS.new()
 		_corridor_mechanisms.setup(_terrain, _room)
 		add_child(_corridor_mechanisms)
-	if _room.has("elevator"):
-		var elevator: Array = _room.elevator
-		_campaign_elevator = CAMPAIGN_ELEVATOR.new()
-		_campaign_elevator.setup(elevator[0], elevator[1], elevator[2])
-		add_child(_campaign_elevator)
+	# 单个电梯和多个电梯使用相同的底端、尺寸和上端坐标。
+	var elevator_specs: Array = [_room.elevator] if _room.has("elevator") else _room.get("elevators", [])
+	for entry: Array in elevator_specs:
+		var elevator := CAMPAIGN_ELEVATOR.new()
+		elevator.setup(entry[0], entry[1], entry[2])
+		add_child(elevator)
+		_campaign_elevators.append(elevator)
 	var spawn: Vector2 = _room.spawn
 	_player.respawn(spawn)
 	if campaign:
@@ -381,10 +383,10 @@ func _close_terrain() -> void:
 		remove_child(_corridor_mechanisms)
 		_corridor_mechanisms.queue_free()
 		_corridor_mechanisms = null
-	if _campaign_elevator != null:
-		remove_child(_campaign_elevator)
-		_campaign_elevator.queue_free()
-		_campaign_elevator = null
+	for elevator in _campaign_elevators:
+		remove_child(elevator)
+		elevator.queue_free()
+	_campaign_elevators.clear()
 	for pad: BOOST_PAD in _boost_pads:
 		remove_child(pad)
 		pad.queue_free()
@@ -422,8 +424,8 @@ func _physics_process(delta: float) -> void:
 	if _room_index < 0 or _is_paused or _gun_draft.visible or _opening_exit.visible or _campaign_death_age >= 0.0:
 		return
 	_simulation_tick += 1
-	if _campaign_elevator != null:
-		_campaign_elevator.advance(delta)
+	for elevator in _campaign_elevators:
+		elevator.advance(delta)
 	var right := Input.is_action_pressed(&"walk_right")
 	var down := Input.is_action_pressed(&"crouch")
 	var falling_speed := _player.motion.y

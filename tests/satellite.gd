@@ -86,7 +86,10 @@ func _check_baseline_layout_and_sampling() -> bool:
 
 
 func _check_elevator_and_boost() -> bool:
-	var lift := _game._campaign_elevator
+	# 单电梯地图仍应只实例化一部电梯。
+	if not _expect(_game._campaign_elevators.size() == 1, "Satellite creates one elevator"):
+		return false
+	var lift := _game._campaign_elevators[0]
 	var player := _game._player
 	player.respawn(lift.position - Vector2(0, 100))
 	var highest := lift.position.y
