@@ -10,6 +10,15 @@
 
 游戏默认以 1920 × 1080（1080p）窗口启动。独立窗口验收使用 `godot --path . --windowed`。
 
+## 项目结构
+
+- `game/main.tscn` 和 `game/main.gd` 是游戏入口。
+- `game/campaign/` 存放正式路线、难度和敌人抽样规则。
+- `game/levels/` 存放正式关和训练关，以及共用的场景组装、机关和关内物体。
+- `game/player/` 存放角色控制和力场。`game/combat/` 存放武器、敌人、首领和弹体。
+- `game/ui/` 存放标题、菜单、画面绘制脚本及界面资源。
+- `tests/` 下的 `campaign/`、`combat/`、`training/` 和 `ui/` 按功能存放测试脚本。
+
 ## 本地构建
 
 使用 `/Applications/Godot.app` 中的 Godot 4.7.2。先导入项目并检查脚本，再运行完整回归。
@@ -17,7 +26,7 @@
 ```bash
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --editor --import
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit-after 3
-for test in tests/*.gd; do
+for test in tests/*/*.gd; do
   /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --fixed-fps 60 --script "res://${test#./}"
 done
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --export-pack "macOS Pack" build/PolygonRelay.pck
@@ -40,7 +49,7 @@ Godot 4.7.2 标准导出模板已安装到 `~/Library/Application Support/Godot/
 | 全屏切换 | O |
 | 返回标题页 | Esc |
 
-十五个训练关可连续游玩。Hold 教玩家用力场拾取和搬运方块，用方块压下按钮。Throw 教玩家用蓄力投掷和轨迹提示，将方块投到高台按钮。ThrowAt 需要用方块击败两只敌人后开门。Deflect 教玩家用力场挡住落弹并穿过通道。Heal 需要用力场吸取治疗球，生命值回满后开门。Fire 教玩家选择武器、开火并用敌人的残骸压下按钮。NailGun 从空钉枪开始，补弹后击败两只 Spinner 才能开门。ShotGun 使用霰弹枪清除三只 Hopper。SuperBall 使用可反弹的弹力球击败上层的 Spawner 和它们产生的小怪。MatterWave 使用能穿墙的自动波弧清除七只 Springer。Missile 需要将追踪导弹射入窄道，让 Springer 的残骸压下远处的按钮。Stack 教玩家用力场叠起方块，跳上高台并从出口返回标题。开发状态和后续计划见[重制历史](docs/01-godot-reimplementation.md)与[后续开发计划](docs/02-follow-up-development-plan.md)。
+十五个训练关可连续游玩。Hold 教玩家用力场拾取和搬运方块，用方块压下按钮。Throw 教玩家用蓄力投掷和轨迹提示，将方块投到高台按钮。ThrowAt 需要用方块击败两只敌人后开门。Deflect 教玩家用力场挡住落弹并穿过通道。Heal 需要用力场吸取治疗球，生命值回满后开门。Fire 教玩家选择武器、开火并用敌人的残骸压下按钮。NailGun 从空钉枪开始，补弹后击败两只 Spinner 才能开门。ShotGun 使用霰弹枪清除三只 Hopper。SuperBall 使用可反弹的弹力球击败上层的 Spawner 和它们产生的小怪。MatterWave 使用能穿墙的自动波弧清除七只 Springer。Missile 需要将追踪导弹射入窄道，让 Springer 的残骸压下远处的按钮。Stack 教玩家用力场叠起方块，跳上高台并从出口返回标题。开发状态和后续计划见[重制历史记录（历史文档）](docs/01-godot-reimplementation.md)与[后续开发计划](docs/02-follow-up-development-plan.md)。
 
 ## 来源与许可证
 

@@ -27,11 +27,13 @@
 
 ### 批次 A · 正式路线与关卡
 
-常规关已接入 `skyscrapers`、`corridor`、`satellite`、`office`、`warehouse`、`highrise`、`substructure` 和 `rooftops`。专用关已接入 `initial`、`reactor`、`subway`、`final`。路线抽到缺失地图时会显示 `Level unavailable`，保留当前关。当前三条后段分支都缺失，因此正式路线无法到达 `subway`。 [路线生成](../run_route.gd) · [关卡入口](../main.gd)
+常规关已接入 `skyscrapers`、`corridor`、`satellite`、`office`、`warehouse`、`highrise`、`substructure` 和 `rooftops`。专用关已接入 `initial`、`reactor`、`subway`、`final`。路线抽到缺失地图时会显示 `Level unavailable`，保留当前关。当前三条后段分支都缺失，因此正式路线无法到达 `subway`。 [路线生成](../game/campaign/run_route.gd) · [关卡入口](../game/main.gd)
 
 #### 从哪里继续
 
-下表的种子已用路线生成器核对首个候选关、镜像和下一关，核对时固定 `branch_roll` 为 `0.12`。Aerie 和 Pavilion 的草稿保存在本地 Git stash `844870b`。两关的专项测试在隔离副本中复现了表中的失败点。复测 Aerie 时还要记录独立抽取的正向或反向入口。
+下表的种子已用路线生成器核对首个候选关、镜像和下一关，核对时固定 `branch_roll` 为 `0.12`。复测 Aerie 时还要记录独立抽取的正向或反向入口。
+
+Aerie 和 Pavilion 的草稿保存在本地 Git stash `844870b`。隔离副本已复现表中的失败点。恢复时将地图迁入 `game/levels/campaign/`，将专项测试迁入 `tests/campaign/`，并更新 `game/main.gd` 的关卡注册和草稿的资源引用。
 
 | 顺序 | 地图 | 可复用的路线与当前状态 | 下次验收 |
 | --- | --- | --- | --- |
@@ -48,8 +50,8 @@
 
 #### 单关交付与验收
 
-1. 对照原版的出生点、出口、地形、机关、敌群、补给和首领。实现地图和必要机制，在 `main.gd` 注册。核验正向、镜像和该图已有的反向入口规则。
-2. 在 `tests/<level>.gd` 固定种子及有关的独立抽样。用移动、跳跃和射击输入测试真实碰撞、击杀和敌人清理，并记录使用的关内战斗测试点。另从出生点通关，确认出口触发及下一关加载。
+1. 对照原版的出生点、出口、地形、机关、敌群、补给和首领。实现地图和必要机制，在 `game/main.gd` 注册。核验正向、镜像和该图已有的反向入口规则。
+2. 在 `tests/campaign/<level>.gd` 固定种子及有关的独立抽样。用移动、跳跃和射击输入测试真实碰撞、击杀和敌人清理，并记录使用的关内战斗测试点。另从出生点通关，确认出口触发及下一关加载。
 3. 核对换关后保留生命、能量、武器、弹药、研究和手持方块。覆盖本关适用的出界恢复、失败重试和返回标题。
 4. 运行该关专项和全量回归。记录种子、地图方向、使用的测试点、通过范围和待对照差异。每张通过验收的地图单独提交，提交后推送当前分支。
 
@@ -67,13 +69,13 @@
 
 ### 批次 B · 终局、剧情与正式存档
 
-`tests/final.gd` 已核对终局地图装载、现用首领候选和出口数据。原版专用终局首领、胜利条件、结算流程和续关仍待完成。 [现有终局专项](../tests/final.gd)
+`tests/campaign/final.gd` 已核对终局地图装载、现用首领候选和出口数据。原版专用终局首领、胜利条件、结算流程和续关仍待完成。 [现有终局专项](../tests/campaign/final.gd)
 
 1. 对照原版 `final`、`spawn.finalBoss()` 和 `spawn.winRun()`。实现终局首领及获胜后的清场和反馈，核对掉落、残骸和最高已通关难度记录。测试常规胜利后返回标题、符合条件时开启剧情出口，以及原版的低击杀胜利路径。核验胜利前后的出口状态与路线索引。
 2. 按原版规则在关卡起点保存正式进度。核验关闭游戏并重启后，继续入口能恢复关卡位置、种子、镜像、难度、生命、能量、武器、弹药、研究和手持方块。用原版检查点样本核对导入、导出和重试条件。批次 D 接入力场装备和科技时，补查它们的存档恢复。
 3. 核验每轮终局胜利只结算一次，并按原版条件清除续关记录。测试缺失地图、无效存档和保存失败时的反馈及恢复行为。
 
-新增 `tests/final_completion.gd` 验收终局状态。正式存档用独立专项覆盖保存、重开、继续和错误路径。批次 A、B 接通后，先验证从正式开局到常规结算、返回标题。批次 D 接入剧情科技后，再用正式路线验收从取得科技到进入剧情关的流程。回退时分别撤销终局逻辑或存档逻辑及对应测试。
+新增 `tests/campaign/final_completion.gd` 验收终局状态。正式存档用独立专项覆盖保存、重开、继续和错误路径。批次 A、B 接通后，先验证从正式开局到常规结算、返回标题。批次 D 接入剧情科技后，再用正式路线验收从取得科技到进入剧情关的流程。回退时分别撤销终局逻辑或存档逻辑及对应测试。
 
 ### 批次 C · 正式敌种和首领
 
@@ -131,12 +133,31 @@ set -e
 GODOT=/Applications/Godot.app/Contents/MacOS/Godot
 "$GODOT" --headless --path . --editor --import
 "$GODOT" --headless --path . --quit-after 3
-for test in tests/*.gd; do
+for test in tests/*/*.gd; do
   "$GODOT" --headless --path . --fixed-fps 60 --script "res://${test#./}"
 done
 git diff --check
 ```
 
-交付 macOS 调试构建时，用现有预设导出并检查资源包与应用启动。窗口验收使用 `"$GODOT" --path . --windowed`。在 Windows 环境使用同版本 Godot 标准版和匹配的导出模板。 [本地构建命令](../README.md#本地构建) · [Windows 验收命令](01-godot-reimplementation.md#交付与回退)
+交付 macOS 调试构建时，用现有预设导出并检查资源包与应用启动。窗口验收使用 `"$GODOT" --path . --windowed`。在 Windows 环境使用同版本 Godot 标准版和匹配的导出模板。 [本地构建命令](../README.md#本地构建) · [Windows 验收命令](#windows-powershell-验收命令)
+
+### Windows PowerShell 验收命令
+
+在仓库根目录运行以下命令。将 `$Godot` 改为本机 Godot 4.7.2 标准版 `_console.exe` 的实际路径。测试脚本位于 `tests/` 下一级目录。
+
+```powershell
+$Godot = "C:\Godot\Godot_v4.7.2-stable_win64_console.exe"
+& $Godot --headless --path . --editor --import
+if ($LASTEXITCODE -ne 0) { throw "Godot 导入失败，退出码：$LASTEXITCODE" }
+& $Godot --headless --path . --quit-after 3
+if ($LASTEXITCODE -ne 0) { throw "Godot 启动检查失败，退出码：$LASTEXITCODE" }
+Get-ChildItem -Path "tests/*/*.gd" -File | ForEach-Object {
+  $Test = $_
+  $Script = "res://tests/$($Test.Directory.Name)/$($Test.Name)"
+  & $Godot --headless --path . --fixed-fps 60 --script $Script
+  if ($LASTEXITCODE -ne 0) { throw "测试失败：$Script，退出码：$LASTEXITCODE" }
+}
+git diff --check
+```
 
 每个独立功能验收后，检查工作区、暂存范围和已记录的验收证据。创建独立提交，立即推送当前分支并核对远端提交。需要回退时撤销对应提交。
