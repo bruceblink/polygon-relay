@@ -5,6 +5,7 @@ const CORRIDOR := preload("res://game/levels/campaign/corridor.gd")
 const SATELLITE := preload("res://game/levels/campaign/satellite.gd")
 const ROOFTOPS := preload("res://game/levels/campaign/rooftops.gd")
 const OFFICE := preload("res://game/levels/campaign/office.gd")
+const AERIE := preload("res://game/levels/campaign/aerie.gd")
 const WAREHOUSE := preload("res://game/levels/campaign/warehouse.gd")
 const HIGHRISE := preload("res://game/levels/campaign/highrise.gd")
 const SUBSTRUCTURE := preload("res://game/levels/campaign/substructure.gd")
@@ -164,6 +165,9 @@ func _advance_campaign() -> void:
 		&"office":
 			# 入口朝向使用独立随机数，镜像仍由正式路线的种子决定。
 			room = OFFICE.room(randf() >= 0.8, _run_route.prefers_mirrored_levels)
+		&"aerie":
+			# Aerie 的反向入口与路线的水平镜像独立抽取。
+			room = AERIE.room(randf() < 0.25, _run_route.prefers_mirrored_levels)
 		&"warehouse":
 			room = WAREHOUSE.room(_run_route.prefers_mirrored_levels)
 		&"highrise":
