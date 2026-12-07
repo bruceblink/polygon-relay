@@ -33,7 +33,7 @@
 
 下表的种子已用路线生成器核对首个候选关、镜像和下一关，核对时固定 `branch_roll` 为 `0.12`。复测 Aerie 时还要记录独立抽取的正向或反向入口。
 
-Aerie 和 Pavilion 的草稿保存在本地 Git stash `844870b`。隔离副本已复现表中的失败点。恢复时将地图迁入 `game/levels/campaign/`，将专项测试迁入 `tests/campaign/`，并更新 `game/main.gd` 的关卡注册和草稿的资源引用。
+Aerie 和 Pavilion 的原始草稿保存在本地 Git stash `844870b`。未验证的 Pavilion 当前目录迁移草稿保存在 `9071583`。隔离副本已复现表中的失败点。恢复时将地图迁入 `game/levels/campaign/`，将专项测试迁入 `tests/campaign/`，并更新 `game/main.gd` 的关卡注册和草稿的资源引用。
 
 | 顺序 | 地图 | 可复用的路线与当前状态 | 下次验收 |
 | --- | --- | --- | --- |
