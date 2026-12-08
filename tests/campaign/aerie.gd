@@ -17,7 +17,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	if not _check_layout() or not await _check_map_points():
+	if not _check_layout() or not _check_entrance_variants() or not await _check_map_points():
 		quit(1)
 		return
 	if not await _check_seeded_transition("15", false, &"highrise"):
@@ -34,7 +34,7 @@ func _check_layout() -> bool:
 	var forward := MAP.room(false, false)
 	var mirrored := MAP.room(false, true)
 	var backwards := MAP.room(true, false)
-	if not _expect(forward.terrain.size() == 31 and forward.terrain_polygons.size() == 2
+	if not _expect(forward.terrain.size() == 32 and forward.terrain_polygons.size() == 2
 		and forward.dynamic_blocks.size() >= 7 and forward.boosts.size() == 2
 		and forward.mob_spots.size() == 24,
 		"Aerie retains its source towers, two polygon towers, bridge route, boosts and encounter sites"):
@@ -61,6 +61,52 @@ func _check_layout() -> bool:
 			"Tower polygon mirrors around the world origin"):
 			return false
 	return true
+
+
+# 入口方向和镜像是独立维度。使用固定随机种子验证四组原版几何，
+# 以及反向入口左塔的方块不是被无条件移除。
+func _check_entrance_variants() -> bool:
+	for backwards: bool in [false, true]:
+		var spawn := Vector2(4300, -3300) if backwards else Vector2(-50, -1050)
+		var step := Rect2(spawn + Vector2(-50, 40), Vector2(100, 20))
+		var gate := Rect2(100, -1250, 200, 240)
+		var beam := Rect2(2000 if backwards else 1750, -800, 700, 35)
+		var opposite_beam := Rect2(1750 if backwards else 2000, -800, 700, 35)
+		var shelf := Rect2(1200, -1025, 350, 35)
+		var observed := PackedInt32Array([0, 0, 0, 0])
+		var optional: Array[Rect2] = [Rect2(1250, -600, 100, 100),
+			Rect2(1250, -1225, 100, 200), Rect2(2360, -450, 100, 300),
+			Rect2(2450, 150, 150, 150)]
+		for sample in range(64):
+			seed(10000 + sample)
+			var forward := MAP.room(backwards, false)
+			seed(10000 + sample)
+			var mirrored := MAP.room(backwards, true)
+			if not _expect(forward.backwards == backwards and mirrored.backwards == backwards
+				and forward.terrain.has(step) and mirrored.terrain.has(_mirror_rect(step))
+				and forward.dynamic_blocks.has(gate) == (not backwards)
+				and mirrored.dynamic_blocks.has(_mirror_rect(gate)) == (not backwards)
+				and forward.dynamic_blocks.has(beam) and mirrored.dynamic_blocks.has(_mirror_rect(beam))
+				and not forward.dynamic_blocks.has(opposite_beam)
+				and not mirrored.dynamic_blocks.has(_mirror_rect(opposite_beam))
+				and forward.dynamic_blocks.has(shelf) and mirrored.dynamic_blocks.has(_mirror_rect(shelf)),
+				"Both entry directions retain the source entrance step, gate and tower beam"):
+				return false
+			for index in optional.size():
+				var present: bool = forward.dynamic_blocks.has(optional[index])
+				if present:
+					observed[index] += 1
+				if not _expect(present == mirrored.dynamic_blocks.has(_mirror_rect(optional[index])),
+					"Mirror preserves the independent block sample"):
+					return false
+		for count in observed:
+			if not _expect(count > 0 and count < 64, "Optional source blocks can spawn or be absent"):
+				return false
+	return true
+
+
+func _mirror_rect(rect: Rect2) -> Rect2:
+	return Rect2(-rect.end.x, rect.position.y, rect.size.x, rect.size.y)
 
 
 func _check_map_points() -> bool:
@@ -126,8 +172,11 @@ func _check_seeded_transition(seed_text: String, mirrored: bool, next_level: Str
 		if _game._room_index == 1:
 			break
 	if not _expect(_game._room_index == 1 and _game._room.title == "aerie"
-		and _game._run_route == route,
-		"The real initial exit loads Aerie through the campaign dispatcher"):
+		and _game._run_route == route
+		and _game._room.spawn == Vector2(
+			(-4300.0 if mirrored else 4300.0) if _game._room.backwards else (50.0 if mirrored else -50.0),
+			-3300.0 if _game._room.backwards else -1050.0),
+		"The real initial exit loads Aerie with independent entry direction and route mirror"):
 		return false
 	var carried := _game._field_training
 	_game._player.respawn(_game._exit_position + Vector2(50.0, -75.0))
