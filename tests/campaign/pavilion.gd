@@ -143,41 +143,42 @@ func _check_loaded_room(mirrored: bool) -> bool:
 	return true
 
 
-# 机关专项使用固定关内测试点，明确不计作从出生点完整通关。
-# 先蹲下进入低矮输送带通道，再释放方向键验证被动运送。
+# 机关专项使用固定关内测试点，不计作从出生点完整通关。
+# 入口处的原版方块需要玩家搬运；本用例只隔离验证输送带自身，
+# 在净空通道内以蹲伏姿态初始化角色，不改变任何地图碰撞或原版方块。
 func _check_mover(mirrored: bool) -> bool:
 	var direction := -1.0 if mirrored else 1.0
-	var action: StringName = &"walk_left" if mirrored else &"walk_right"
 	var controls := _game._corridor_mechanisms
 	if not _expect(controls != null and not controls._has_direction_buttons
 		and controls._fizzlers.is_empty() and controls._belt_speed(0) == direction * 15.0,
 		"Pavilion reuses conveyor collision without Corridor switches or fizzlers"):
 		return false
 	var player := _game._player
-	player.respawn(Vector2(-625.0 * direction, 195))
+	player.respawn(Vector2(-300.0 * direction, 190.0))
+	# respawn 会重置站姿；直接设置测试夹具的初始蹲伏姿态，避免与低顶棚重叠。
+	player._set_crouched(true)
 	Input.action_press(&"crouch")
-	for _tick in 25:
+	for _tick in 12:
 		await physics_frame
-	Input.action_press(action)
-	for _tick in 120:
-		await physics_frame
-		if player.position.x * direction >= -465.0:
+		if player.grounded:
 			break
-	Input.action_release(action)
-	if not _expect(player.position.x * direction >= -465.0 and player.grounded and player.crouched,
-		"Crouching reaches the low passage above the source mover: %s" % player.position):
+	if not _expect(player.grounded and player.crouched
+		and absf(player.collision_bounds().end.y - 270.0) < 4.0,
+		"The crouched fixture settles on the real mover surface: %s" % player.position):
 		Input.action_release(&"crouch")
 		return false
 	var before := player.position.x
 	var block := _game._field_training._spawn_block(Vector2(700.0 * direction, 240),
 		_game._field_training._block_rectangle(Vector2(30, 30)))
 	var block_start := block.position.x
-	for _tick in 35:
+	# 不按方向键，不设置物体速度，由真实输送带碰撞和物理更新产生位移。
+	for _tick in 25:
 		await physics_frame
 	Input.action_release(&"crouch")
 	return _expect((player.position.x - before) * direction > 35.0
 		and (block.position.x - block_start) * direction > 50.0,
-		"The fixed belt carries the crouching player and a real rigid block in the mirrored direction")
+		"The fixed belt carries the crouching player and rigid block without input: player=%s block=%s"
+		% [player.position.x - before, block.position.x - block_start])
 
 
 # 让角色掉出地图，确认 start 模式将角色送回入口上方。

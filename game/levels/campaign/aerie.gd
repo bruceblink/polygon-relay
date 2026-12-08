@@ -20,10 +20,13 @@ const BRIDGE := [
 	Rect2(4150, -1850, 300, 25), Rect2(4250, -2050, 300, 25),
 	Rect2(4350, -2550, 300, 25), Rect2(4550, -3150, 300, 25),
 ]
-const BLOCKS := [
-	Rect2(1250, -600, 100, 100), Rect2(2360, -450, 100, 300), Rect2(2450, 150, 150, 150),
-	Rect2(4000, -800, 700, 35), Rect2(1750, -800, 700, 35),
-	Rect2(1250, -1225, 100, 200), Rect2(1200, -1025, 350, 35),
+# 原版两种入口均调用这五个 bodyRect；反向入口不跳过左塔的两块。
+const OPTIONAL_BLOCKS := [
+	[Rect2(1250, -600, 100, 100), 0.7],
+	[Rect2(1250, -1225, 100, 200), 0.7],
+	[Rect2(1200, -1025, 350, 35), 1.0],
+	[Rect2(2360, -450, 100, 300), 0.6],
+	[Rect2(2450, 150, 150, 150), 0.4],
 ]
 const MOB_SPOTS := [
 	Vector3(-225, 25, 1), Vector3(2100, -900, 1), Vector3(4000, -250, 1), Vector3(4450, -3000, 1),
@@ -46,18 +49,20 @@ static func room(backwards: bool, mirrored: bool) -> Dictionary:
 	polygons.append(_triangle(Vector2(2225, -2100), mirrored))
 	polygons.append(_triangle(Vector2(6275, -2100), mirrored))
 	var blocks: Array[Rect2] = []
-	for rect: Rect2 in BLOCKS:
-		blocks.append(_mirror_rect(rect, mirrored))
-	if backwards:
-		blocks.erase(_mirror_rect(Rect2(1750, -800, 700, 35), mirrored))
-		blocks.erase(_mirror_rect(Rect2(1250, -1225, 100, 200), mirrored))
-		blocks.erase(_mirror_rect(Rect2(1200, -1025, 350, 35), mirrored))
-		blocks.append(_mirror_rect(Rect2(2000, -800, 700, 35), mirrored))
-	else:
+	# 原版只在正向入口生成阻挡方块。中塔横梁根据入口方向选择坐标。
+	if not backwards:
 		blocks.append(_mirror_rect(Rect2(100, -1250, 200, 240), mirrored))
+	for entry: Array in OPTIONAL_BLOCKS:
+		if randf() < float(entry[1]):
+			blocks.append(_mirror_rect(entry[0], mirrored))
+	blocks.append(_mirror_rect(Rect2(2000 if backwards else 1750, -800, 700, 35), mirrored))
+	# 保留既有移植补偿横梁；完整通关与原版差异留待批次 F。
+	blocks.append(_mirror_rect(Rect2(4000, -800, 700, 35), mirrored))
 	var direction := -1.0 if mirrored else 1.0
 	var spawn := Vector2(4300, -3300) if backwards else Vector2(-50, -1050)
 	var exit := Vector2(-100, -1015) if backwards else Vector2(4250, -3265)
+	# setPosToSpawn: enter=(spawn.x-50, spawn.y+20)，mapRect 再下移 20。
+	terrain.append(_mirror_rect(Rect2(spawn + Vector2(-50, 40), Vector2(100, 20)), mirrored))
 	if mirrored:
 		spawn.x = -spawn.x
 		exit.x = -exit.x - 100.0
@@ -77,7 +82,7 @@ static func room(backwards: bool, mirrored: bool) -> Dictionary:
 		[_mirror_rect(Rect2(2000, -1110, 450, 1550), mirrored), Color(0.0, 0.0, 0.0, 0.1)],
 	]
 	return {
-		"title": "aerie", "terrain": terrain, "terrain_polygons": polygons, "dynamic_blocks": blocks,
+		"title": "aerie", "backwards": backwards, "terrain": terrain, "terrain_polygons": polygons, "dynamic_blocks": blocks,
 		"spawn": spawn, "exit": exit, "exit_bottom": 15.0, "zoom": 2100.0,
 		"world_color": Color("#dcdcde"), "direction": direction, "fall_mode": &"start",
 		"block_cleanup_y": INF, "block_fall_height": 6000.0,
