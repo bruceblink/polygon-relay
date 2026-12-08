@@ -381,6 +381,9 @@
 
 ### 批次 F · 原版对照、实机验收和基准冻结
 
+- [ ] GitHub Actions 固定版本导入、启动及全量回归通过。
+- [ ] GitHub Actions Windows、Linux、macOS Release 构建及产物检查通过。
+
 - [x] 历史基线 `9548a10` 的 Godot 4.7.2 导入、启动和 41 项无界面回归记录。
 - [ ] 原版跳跃、起停、近台阶空中控制与碰撞逐步对照。
 - [ ] 镜头与关卡切换轨迹对照。
@@ -412,6 +415,14 @@
 - `game/player/` 存放角色控制和力场。`game/combat/` 存放武器、敌人、首领和弹体。
 - `game/ui/` 存放标题、菜单、画面绘制脚本及界面资源。
 - `tests/` 下的 `campaign/`、`combat/`、`training/` 和 `ui/` 按功能存放测试脚本。
+
+## GitHub Actions
+
+- [Godot CI](.github/workflows/ci.yml)：在非纯文档 PR 和主线提交上运行，固定 Godot 4.7.2，执行导入、无界面启动和全部 `tests/*/*.gd` 回归。任何非零退出、超时或脚本/引擎错误均使检查失败；逐项日志和结果可从 Actions 下载。
+- [Release build](.github/workflows/release.yml)：导出配置或构建脚本发生变化时在 PR 中验证构建；手动运行仅生成构建产物。推送主线上已有提交的版本标签（例如 `v0.1.0`）时，先完整复跑 CI，成功后构建 Linux x86_64、Windows x86_64 和 macOS Universal（Intel/Apple Silicon）安装包压缩文件，并发布带 SHA-256 校验和的 GitHub Release。已有 Release 不覆盖。
+- 引擎及匹配的导出模板从官方固定版本下载，使用 SHA-256 校验并缓存下载包。第三方 Actions 固定至具体提交。
+- Linux 导出产物执行无界面启动；Windows 和 macOS 仅执行交叉导出及归档结构检查，不能替代实际平台窗口验收。macOS 使用 ad-hoc 签名，尚未配置 Developer ID 或公证；Windows 尚未配置代码签名。
+- 当前未创建正式发布标签。工作流首次成功的实际 Actions 记录是验收依据，不将工作流存在等同于构建已经通过。
 
 ## 本地构建
 
