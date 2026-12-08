@@ -381,8 +381,8 @@
 
 ### 批次 F · 原版对照、实机验收和基准冻结
 
-- [ ] GitHub Actions 固定版本导入、启动及全量回归通过。
-- [ ] GitHub Actions Windows、Linux、macOS Release 构建及产物检查通过。
+- [x] GitHub Actions 固定版本导入、启动及全量回归通过（[CI #48084669308](https://github.com/bruceblink/polygon-relay/actions/runs/48084669308)：41 项通过，0 项失败）。
+- [x] GitHub Actions Windows、Linux、macOS Release 构建及产物检查通过（[Build #48084669278](https://github.com/bruceblink/polygon-relay/actions/runs/48084669278)：三平台导出、Linux 启动及归档校验通过；实机验收另列）。
 
 - [x] 历史基线 `9548a10` 的 Godot 4.7.2 导入、启动和 41 项无界面回归记录。
 - [ ] 原版跳跃、起停、近台阶空中控制与碰撞逐步对照。
@@ -422,7 +422,7 @@
 - [Release build](.github/workflows/release.yml)：导出配置或构建脚本发生变化时在 PR 中验证构建；手动运行仅生成构建产物。推送主线上已有提交的版本标签（例如 `v0.1.0`）时，先完整复跑 CI，成功后构建 Linux x86_64、Windows x86_64 和 macOS Universal（Intel/Apple Silicon）安装包压缩文件，并发布带 SHA-256 校验和的 GitHub Release。已有 Release 不覆盖。
 - 引擎及匹配的导出模板从官方固定版本下载，使用 SHA-256 校验并缓存下载包。第三方 Actions 固定至具体提交。
 - Linux 导出产物执行无界面启动；Windows 和 macOS 仅执行交叉导出及归档结构检查，不能替代实际平台窗口验收。macOS 使用 ad-hoc 签名，尚未配置 Developer ID 或公证；Windows 尚未配置代码签名。
-- 当前未创建正式发布标签。工作流首次成功的实际 Actions 记录是验收依据，不将工作流存在等同于构建已经通过。
+- 当前未创建正式发布标签。首次 CI 与三平台构建已通过，详见批次 F 的验收链接；未运行的检查不得记为通过。
 
 ## 本地构建
 
