@@ -24,7 +24,7 @@ func _run() -> void:
 	if not await _play_route("113", true, &"warehouse"):
 		quit(1)
 		return
-	print("Pavilion passed: opening exit, forward and mirrored routes, movement, supply, carryover and natural exit.")
+	print("Pavilion passed: opening exit, forward and mirrored routes, movement, conveyor, supply, carryover and natural exit.")
 	quit()
 
 
@@ -49,6 +49,10 @@ func _check_layout() -> bool:
 		if not _expect(reflected == Rect2(-source.end.x, source.position.y, source.size.x, source.size.y),
 			"Mirrored terrain rectangle %d preserves its dimensions" % index):
 			return false
+	if not _expect(forward.belts == [[Rect2(-525, 270, 2050, 75), 15.0]]
+		and mirrored.belts == [[Rect2(-1525, 270, 2050, 75), -15.0]],
+		"The source mover stays fixed and reverses velocity when mirrored"):
+		return false
 	return _expect(forward.boss_spots == [Vector2(2050, -2025)]
 		and mirrored.boss_spots == forward.boss_spots
 		and forward.debris_heal.size() + forward.debris_ammo.size() == 3,
@@ -74,6 +78,8 @@ func _play_route(seed_text: String, mirrored: bool, next_level: StringName) -> b
 	if not await _enter_pavilion(route):
 		return false
 	if not await _check_loaded_room(mirrored):
+		return false
+	if not await _check_mover(mirrored):
 		return false
 	if not await _check_fall_recovery():
 		return false
@@ -111,7 +117,7 @@ func _enter_pavilion(route: ROUTE) -> bool:
 func _check_loaded_room(mirrored: bool) -> bool:
 	var room := _game._room
 	var field := _game._field_training
-	if not _expect(room.title == "pavilion" and _game._terrain.get_child_count() == room.terrain.size()
+	if not _expect(room.title == "pavilion" and _game._terrain.get_child_count() == room.terrain.size() + 1
 		and room.encounter.size() > 0 and field.research_orbs.size() == 1
 		and field._power_ups.size() >= 4,
 		"Pavilion loads its collision, enemy encounter and real campaign supplies"):
@@ -133,8 +139,46 @@ func _check_loaded_room(mirrored: bool) -> bool:
 	if not _expect((player.position.x - initial_x) * direction > 100.0,
 		"Direction input walks across the lower Pavilion route"):
 		return false
-	# 原版移动平台和消失平台待机制接入后验收。当前专项先核验入口地面移动。
+	# 原版消失平台待机制接入后验收。
 	return true
+
+
+# 机关专项使用固定关内测试点，不计作从出生点完整通关。
+# 入口处的原版方块需要玩家搬运；本用例只隔离验证输送带自身，
+# 在净空通道内以蹲伏姿态初始化角色，不改变任何地图碰撞或原版方块。
+func _check_mover(mirrored: bool) -> bool:
+	var direction := -1.0 if mirrored else 1.0
+	var controls := _game._corridor_mechanisms
+	if not _expect(controls != null and not controls._has_direction_buttons
+		and controls._fizzlers.is_empty() and controls._belt_speed(0) == direction * 15.0,
+		"Pavilion reuses conveyor collision without Corridor switches or fizzlers"):
+		return false
+	var player := _game._player
+	player.respawn(Vector2(-300.0 * direction, 190.0))
+	# respawn 会重置站姿；直接设置测试夹具的初始蹲伏姿态，避免与低顶棚重叠。
+	player._set_crouched(true)
+	Input.action_press(&"crouch")
+	for _tick in 12:
+		await physics_frame
+		if player.grounded:
+			break
+	if not _expect(player.grounded and player.crouched
+		and absf(player.collision_bounds().end.y - 270.0) < 4.0,
+		"The crouched fixture settles on the real mover surface: %s" % player.position):
+		Input.action_release(&"crouch")
+		return false
+	var before := player.position.x
+	var block := _game._field_training._spawn_block(Vector2(700.0 * direction, 240),
+		_game._field_training._block_rectangle(Vector2(30, 30)))
+	var block_start := block.position.x
+	# 不按方向键，不设置物体速度，由真实输送带碰撞和物理更新产生位移。
+	for _tick in 25:
+		await physics_frame
+	Input.action_release(&"crouch")
+	return _expect((player.position.x - before) * direction > 35.0
+		and (block.position.x - block_start) * direction > 50.0,
+		"The fixed belt carries the crouching player and rigid block without input: player=%s block=%s"
+		% [player.position.x - before, block.position.x - block_start])
 
 
 # 让角色掉出地图，确认 start 模式将角色送回入口上方。

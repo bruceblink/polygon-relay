@@ -28,6 +28,9 @@ const MOB_SPOTS := [
 	Vector3(2025, -1600, 0), Vector3(1625, -1875, 0), Vector3(-150, -1975, 0),
 	Vector3(900, -825, 1), Vector3(1050, -50, 1),
 ]
+# 原版 mover 是固定位置的输送带，而不是往返移动的刚体平台。
+const MOVER := Rect2(-525, 270, 2050, 75)
+const MOVER_SPEED := 15.0
 const SUPPLY_POINTS := [Vector2(2075, -1525), Vector2(2550, -1825), Vector2(1975, 250)]
 const BOSS_CHOICES := [
 	[&"shooterBoss", &"shieldingBoss", &"revolutionBoss"],
@@ -64,6 +67,7 @@ static func room(mirrored: bool) -> Dictionary:
 	var header_shadow := _mirror_rect(Rect2(-575, 150, 2150, 150), mirrored)
 	return {
 		"title": "pavilion", "terrain": terrain, "dynamic_blocks": blocks,
+		"belts": [[_mirror_rect(MOVER, mirrored), MOVER_SPEED * direction]],
 		"spawn": Vector2(900.0 if mirrored else -900.0, 225.0),
 		"exit": Vector2(exit_x, -1475.0), "exit_bottom": 25.0,
 		"direction": direction, "zoom": 1500.0, "world_color": Color("#dcdcde"),
