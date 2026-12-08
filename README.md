@@ -22,7 +22,8 @@
 - 历史回归：游戏提交 `9548a10` 在 Godot 4.7.2 下通过导入、无界面启动和 41 个固定 60 步每秒的回归脚本。此记录不代表本次重新运行或所有功能均达到原版一致性。
 - 当前阻塞：三个后段分支关均缺失，正式路线不能完整到达结算。
 - 最新 GitHub CI 回归：[CI #48086122780](https://github.com/bruceblink/polygon-relay/actions/runs/48086122780) 对 [PR #1](https://github.com/bruceblink/polygon-relay/pull/1) 执行 42 项测试，全部通过；首关纯输入通关已验收并合并。
-- 当前优先项：补齐 Aerie、Pavilion 的剩余事项并接入 Sewers。
+- 最新关卡专项：Aerie 入口布局及 Pavilion 输送带已验收合并，42 项回归通过（[CI #48091946816](https://github.com/bruceblink/polygon-relay/actions/runs/48091946816)）。
+- 当前优先项：Pavilion 消失平台、战斗专项和完整通关；Aerie 完整塔楼通关及原版对照仍待完成，随后接入 Sewers。
 
 ### 清单维护规则
 
@@ -64,8 +65,9 @@
 - [x] 固定种子路线生成、难度设置、开局补给和正式换关机制。
 - [x] 缺失地图提示，保留当前关和路线位置。
 - [x] 首关 `initial` 出生点至出口的纯玩家输入回归，实际运行并通过（[PR #1](https://github.com/bruceblink/polygon-relay/pull/1)，[CI #48086122780](https://github.com/bruceblink/polygon-relay/actions/runs/48086122780)）。
-- [ ] Aerie：原版反向入口、完整塔楼行走与碰撞及镜头对照。
-- [ ] Pavilion：原版移动平台。
+- [x] Aerie：反向入口、入口踏板、中塔横梁、概率方块与镜像布局专项回归（[PR #6](https://github.com/bruceblink/polygon-relay/pull/6)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48089430626)）。
+- [ ] Aerie：完整塔楼行走、碰撞及镜头原版对照。
+- [x] Pavilion：原版固定输送带，正向及镜像角色和刚体运送专项回归（[PR #7](https://github.com/bruceblink/polygon-relay/pull/7)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48091946816)）。
 - [ ] Pavilion：16 个消失平台。
 - [ ] Pavilion：正式地图战斗专项回归。
 - [ ] Sewers：下降管通行规则。
