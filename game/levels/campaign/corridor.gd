@@ -110,7 +110,7 @@ static func room(reversed: bool) -> Dictionary:
 			[&"blockBoss", &"pulsarBoss", &"spawnerBossCulture"],
 			[&"historyBoss", &"laserLayerBoss", &"conductorBoss", &"stentorBoss3"]],
 		"second_boss": Vector2(3486, -557), "second_boss_choices": [&"trainBoss", &"trainBoss2"],
-		"belts": BELTS, "fizzlers": FIZZLERS,
+		"belts": BELTS, "fizzlers": FIZZLERS, "switchable_belt": true,
 		"boosts": [
 			[Vector2(-3600, 1025), 2700.0, PI / 2.0 - 1.45],
 			[Vector2(3375, 1025), 1600.0, PI / 2.0 - 1.4],

@@ -9,6 +9,7 @@ const CONVEYOR_LAYER_MASK := 4 | 8 | 16 | 32 | 64 | 256
 const BELT_ACCELERATION := 500.0
 
 var _belts: Array
+var _has_direction_buttons := false
 var _fizzlers: Array
 var _belt_probes: Array[PhysicsShapeQueryParameters2D] = []
 var _button_polygons: Array[PackedVector2Array] = []
@@ -22,15 +23,17 @@ var _line_widths := PackedFloat32Array()
 
 func setup(terrain: StaticBody2D, room: Dictionary) -> void:
 	_belts = room.belts
-	_fizzlers = room.fizzlers
+	_has_direction_buttons = room.get("switchable_belt", false)
+	_fizzlers = room.get("fizzlers", [])
 	_line_widths.resize(_fizzlers.size())
-	for at in BUTTONS:
-		var left: Vector2 = at + Vector2(65.0, BUTTON_TOP)
-		var button := CollisionPolygon2D.new()
-		button.polygon = PackedVector2Array([left + Vector2(-70.0, 0), left + Vector2(70.0, 0),
-			left + Vector2(103.0, 22.0), left + Vector2(-103.0, 22.0)])
-		_button_polygons.append(button.polygon)
-		terrain.add_child(button)
+	if _has_direction_buttons:
+		for at in BUTTONS:
+			var left: Vector2 = at + Vector2(65.0, BUTTON_TOP)
+			var button := CollisionPolygon2D.new()
+			button.polygon = PackedVector2Array([left + Vector2(-70.0, 0), left + Vector2(70.0, 0),
+				left + Vector2(103.0, 22.0), left + Vector2(-103.0, 22.0)])
+			_button_polygons.append(button.polygon)
+			terrain.add_child(button)
 	for entry in _belts:
 		var rect: Rect2 = entry[0]
 		var shape := RectangleShape2D.new()
@@ -51,38 +54,39 @@ func setup(terrain: StaticBody2D, room: Dictionary) -> void:
 # 两个按钮交替触发。踩下或放置方块后，反向按钮到下一步才重新抬起。
 func move_riders(player: PLAYER, room: FIELD_ROOM, simulation_tick: int) -> void:
 	_tick = simulation_tick
-	if _raise_next >= 0:
-		_raised[_raise_next] = true
-		_raise_next = -1
-	var active := 1 if _raised[1] else 0
-	if _raised[active]:
-		var at: Vector2 = BUTTONS[active]
-		var strip := Rect2(at + Vector2(2, -11), Vector2(124, 1))
-		var pressing := _first_block(room._blocks, strip)
-		if pressing != null or strip.intersects(player.collision_bounds(), true):
-			if pressing != null:
-				if pressing.bounds().size.x < 150.0 and pressing.bounds().size.y < 150.0:
-					pressing.position.x = at.x + 65.0
-				pressing.launch(Vector2.ZERO)
-			_raised[active] = false
-			_raise_next = 1 - active
-			_lower_speed = 20.0 if active == 0 else -15.0
-			var other_strip := Rect2(BUTTONS[1 - active] + Vector2(2, -11), Vector2(124, 1))
-			var released := _first_block(room._blocks, other_strip)
-			if released != null:
-				released.launch(Vector2(15.0 if active == 1 else -15.0, -20.0) * PLAYER.TICK_RATE)
+	if _has_direction_buttons:
+		if _raise_next >= 0:
+			_raised[_raise_next] = true
+			_raise_next = -1
+		var active := 1 if _raised[1] else 0
+		if _raised[active]:
+			var at: Vector2 = BUTTONS[active]
+			var strip := Rect2(at + Vector2(2, -11), Vector2(124, 1))
+			var pressing := _first_block(room._blocks, strip)
+			if pressing != null or strip.intersects(player.collision_bounds(), true):
+				if pressing != null:
+					if pressing.bounds().size.x < 150.0 and pressing.bounds().size.y < 150.0:
+						pressing.position.x = at.x + 65.0
+					pressing.launch(Vector2.ZERO)
+				_raised[active] = false
+				_raise_next = 1 - active
+				_lower_speed = 20.0 if active == 0 else -15.0
+				var other_strip := Rect2(BUTTONS[1 - active] + Vector2(2, -11), Vector2(124, 1))
+				var released := _first_block(room._blocks, other_strip)
+				if released != null:
+					released.launch(Vector2(15.0 if active == 1 else -15.0, -20.0) * PLAYER.TICK_RATE)
 	var world := get_world_2d().direct_space_state
 	var bounds := player.collision_bounds()
 	for index in _belts.size():
 		var rect: Rect2 = _belts[index][0]
-		var goal: float = _lower_speed if index == 0 else _belts[index][1]
+		var goal := _belt_speed(index)
 		if player.grounded and bounds.end.x > rect.position.x and bounds.position.x < rect.end.x \
 			and absf(bounds.end.y - rect.position.y) < 4.0:
 			player.ride_conveyor(goal, BELT_ACCELERATION)
 		var carried: Array[RigidBody2D] = []
 		for hit in world.intersect_shape(_belt_probes[index], 64):
 			var body := hit.collider as RigidBody2D
-			if body.freeze or body in carried:
+			if body == null or body.freeze or body in carried:
 				continue
 			carried.append(body)
 			var step_velocity := body.linear_velocity.x / PLAYER.TICK_RATE
@@ -92,6 +96,11 @@ func move_riders(player: PLAYER, room: FIELD_ROOM, simulation_tick: int) -> void
 			body.linear_velocity.x = lerpf(step_velocity, goal, 0.5) * PLAYER.TICK_RATE
 			if body.collision_layer != 64:
 				body.angular_velocity *= 0.9
+
+
+# Corridor 的第一条带受按钮控制；普通 mover 使用固定速度。
+func _belt_speed(index: int) -> float:
+	return _lower_speed if _has_direction_buttons and index == 0 else float(_belts[index][1])
 
 
 func _first_block(blocks: Array[BLOCK], strip: Rect2) -> BLOCK:
@@ -122,14 +131,15 @@ func clear_blocks(player: PLAYER, room: FIELD_ROOM) -> void:
 
 
 func _draw() -> void:
-	for index in BUTTONS.size():
-		var at: Vector2 = BUTTONS[index]
-		var raised: bool = _raised[index]
-		draw_colored_polygon(_button_polygons[index], Color("#444444"))
-		draw_rect(Rect2(at + Vector2(2, -21 if raised else -14), Vector2(126, 20 if raised else 25)), Color("#ff6666"))
+	if _has_direction_buttons:
+		for index in BUTTONS.size():
+			var at: Vector2 = BUTTONS[index]
+			var raised: bool = _raised[index]
+			draw_colored_polygon(_button_polygons[index], Color("#444444"))
+			draw_rect(Rect2(at + Vector2(2, -21 if raised else -14), Vector2(126, 20 if raised else 25)), Color("#ff6666"))
 	for index in _belts.size():
 		var rect: Rect2 = _belts[index][0]
-		var speed: float = _lower_speed if index == 0 else _belts[index][1]
+		var speed := _belt_speed(index)
 		draw_rect(rect, Color("#444444"))
 		var left := rect.position.x + 2.0
 		var right := rect.end.x - 2.0
