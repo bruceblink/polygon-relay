@@ -1,0 +1,107 @@
+name: Release build
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/ci/**'
+      - 'export_presets.cfg'
+      - 'project.godot'
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-release-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    # The independent CI workflow handles pull request regressions.
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Desktop release exports
+    needs: test
+    if: ${{ !cancelled() && (needs.test.result == 'success' || (github.event_name == 'pull_request' && needs.test.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Validate version tag and main ancestry
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+      - name: Cache verified editor archive
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/polygon-relay/godot/editor
+          key: godot-editor-linux-x86_64-4.7.2-cadd3204
+      - name: Cache verified export template archive
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/polygon-relay/godot/templates
+          key: godot-templates-4.7.2-f298490b
+      - name: Install pinned editor and matching templates
+        run: bash scripts/ci/setup-godot.sh --templates
+      - name: Export Windows, Linux, and macOS
+        run: bash scripts/ci/export-release.sh
+      - name: Save desktop packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: polygon-relay-desktop
+          path: build/release/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Save export logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: godot-export-logs
+          path: ${{ runner.temp }}/polygon-relay-export-logs
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish:
+    name: Publish versioned GitHub Release
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: polygon-relay-desktop
+          path: release
+      - name: Verify and publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum --check SHA256SUMS.txt
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists; refusing to replace it"
+            exit 1
+          fi
+          args=(--verify-tag --title "Polygon Relay $TAG" --generate-notes)
+          if [[ "$TAG" == *-* ]]; then args+=(--prerelease); fi
+          gh release create "$TAG" PolygonRelay-* SHA256SUMS.txt "${args[@]}"
