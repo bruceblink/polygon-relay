@@ -33,7 +33,7 @@
 
 #### 从哪里继续
 
-2026 年 12 月 8 日：Aerie 入口布局修正（[PR #6](https://github.com/bruceblink/polygon-relay/pull/6)）与 Pavilion 固定输送带（[PR #7](https://github.com/bruceblink/polygon-relay/pull/7)）均已通过 GitHub CI 并合并。后者首轮失败是固定机关测试夹具与原版入口方块干涉；修复后 [CI #48091946816](https://github.com/bruceblink/polygon-relay/actions/runs/48091946816) 42 项全部通过。测试只验证局部机制，不替代真实出生点至出口完整通关。Aerie 的辅助踏板和中塔补偿横梁保留待批次 F 对照。Pavilion 下一项为消失平台。
+2026 年 12 月 8 日：Aerie 入口布局修正（[PR #6](https://github.com/bruceblink/polygon-relay/pull/6)）与 Pavilion 固定输送带（[PR #7](https://github.com/bruceblink/polygon-relay/pull/7)）均已通过 GitHub CI 并合并。后者首轮失败是固定机关测试夹具与原版入口方块干涉；修复后 [CI #48091946816](https://github.com/bruceblink/polygon-relay/actions/runs/48091946816) 42 项全部通过。测试只验证局部机制，不替代真实出生点至出口完整通关。Aerie 的辅助踏板和中塔补偿横梁保留待批次 F 对照。Pavilion 的 16 个消失平台已在 [PR #9](https://github.com/bruceblink/polygon-relay/pull/9) 接入并合并：[CI #48093282980](https://github.com/bruceblink/polygon-relay/actions/runs/48093282980) 43 项全部通过。专项验证真实碰撞触发、按宽度收缩、消失、120 步恢复、15 步占位重试、普通重叠方块清理和碰撞恢复；原版逐步轨迹及完整关卡通关仍待核对。下一项为 Pavilion 战斗专项。
 
 
 下表的种子已用路线生成器核对首个候选关、镜像和下一关，核对时固定 `branch_roll` 为 `0.12`。复测 Aerie 时还要记录独立抽取的正向或反向入口。

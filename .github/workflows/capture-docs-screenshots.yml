@@ -1,0 +1,108 @@
+name: Capture documentation screenshots
+
+on:
+  push:
+    branches: ['docs/gameplay-screenshots']
+    paths:
+      - '.github/workflows/capture-docs-screenshots.yml'
+      - 'scripts/ci/capture-docs-screenshots.gd'
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.cache/polygon-relay/godot/editor
+          key: godot-editor-linux-x86_64-4.7.2-cadd3204
+      - name: Install pinned Godot editor
+        run: bash scripts/ci/setup-godot.sh
+      - name: Ensure X11 software rendering is available
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null || ! command -v xauth >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          fi
+      - name: Render actual game screenshots
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GODOT_SILENCE_ROOT_WARNING: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p docs/screenshots
+          timeout 180 "$GODOT" --headless --path . --editor --import 2>&1 | tee "$RUNNER_TEMP/screenshot-import.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT ERROR:|Parse Error:|ERROR:)' "$RUNNER_TEMP/screenshot-import.log"; then exit 1; fi
+          timeout 240 xvfb-run -a -s '-screen 0 1920x1080x24 -nolisten tcp' "$GODOT" \
+            --path . --display-driver x11 --rendering-method gl_compatibility \
+            --windowed --resolution 1920x1080 --fixed-fps 60 --script res://scripts/ci/capture-docs-screenshots.gd \
+            2>&1 | tee "$RUNNER_TEMP/screenshot-render.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT ERROR:|Parse Error:|ERROR:)' "$RUNNER_TEMP/screenshot-render.log"; then exit 1; fi
+          python3 - <<'PY'
+          import pathlib, struct
+          files = sorted(pathlib.Path("docs/screenshots").glob("*.png"))
+          assert len(files) == 8, files
+          for f in files:
+              with f.open("rb") as stream:
+                  hdr = stream.read(24)
+              assert hdr[:8] == b"\x89PNG\r\n\x1a\n", f
+              assert struct.unpack(">II", hdr[16:24]) == (1920, 1080), f
+              assert f.stat().st_size > 4096, f
+              print(f"{f.name}: {f.stat().st_size} bytes")
+          PY
+          (cd docs/screenshots && sha256sum *.png > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
+      - name: Archive verified screenshots
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rendered-game-screenshots
+          path: |
+            docs/screenshots/*.png
+            docs/screenshots/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Save capture logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: screenshot-logs
+          path: |
+            ${{ runner.temp }}/screenshot-import.log
+            ${{ runner.temp }}/screenshot-render.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  archive:
+    needs: capture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rendered-game-screenshots
+          path: docs/screenshots
+      - name: Commit screenshots to the dedicated documentation branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/docs/gameplay-screenshots
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          (cd docs/screenshots && sha256sum --check SHA256SUMS.txt)
+          git config user.name bruceblink
+          git config user.email '14996214+bruceblink@users.noreply.github.com'
+          git add -- docs/screenshots/*.png docs/screenshots/SHA256SUMS.txt
+          git diff --cached --quiet && exit 0
+          git commit -m 'docs: add actual Godot game level screenshots'
+          git push origin HEAD:refs/heads/docs/gameplay-screenshots

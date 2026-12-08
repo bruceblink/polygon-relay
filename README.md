@@ -2,6 +2,16 @@
 
 “多边形接力”是使用 Godot 和 GDScript 重制的 2D 物理平台游戏。项目英文标识为 Polygon Relay。项目参考 Ross Landgreen 和 n-gon 贡献者的浏览器游戏，保留原版训练关的世界坐标和默认控制，并按阶段对照手感、画面和流程。
 
+## 游戏截图
+
+实际运行截图（Godot 4.7.2，1920 × 1080）：
+
+![ThrowAt 训练关](docs/screenshots/02-training-throw-at.png)
+
+![Pavilion 正式关](docs/screenshots/08-campaign-pavilion.png)
+
+[查看全部训练关和正式关截图](docs/screenshots/README.md)。
+
 ## 运行
 
 用 Godot 4.7.2 打开根目录的 `project.godot`，按 F5 启动项目。在标题页点击 **training**，可以从十五个训练关中选择一关。选关列表会随窗口大小调整列数，超出可见范围时显示滚动条和提示。按 Enter 可从 Walk 开始。
@@ -23,7 +33,8 @@
 - 当前阻塞：三个后段分支关均缺失，正式路线不能完整到达结算。
 - 最新 GitHub CI 回归：[CI #48086122780](https://github.com/bruceblink/polygon-relay/actions/runs/48086122780) 对 [PR #1](https://github.com/bruceblink/polygon-relay/pull/1) 执行 42 项测试，全部通过；首关纯输入通关已验收并合并。
 - 最新关卡专项：Aerie 入口布局及 Pavilion 输送带已验收合并，42 项回归通过（[CI #48091946816](https://github.com/bruceblink/polygon-relay/actions/runs/48091946816)）。
-- 当前优先项：Pavilion 消失平台、战斗专项和完整通关；Aerie 完整塔楼通关及原版对照仍待完成，随后接入 Sewers。
+- Pavilion 消失平台已验收合并，[CI #48093282980](https://github.com/bruceblink/polygon-relay/actions/runs/48093282980) 43 项通过，0 项失败。
+- 当前优先项：Pavilion 战斗专项和完整通关；Aerie 完整塔楼通关及原版对照仍待完成，随后接入 Sewers。
 
 ### 清单维护规则
 
@@ -68,7 +79,7 @@
 - [x] Aerie：反向入口、入口踏板、中塔横梁、概率方块与镜像布局专项回归（[PR #6](https://github.com/bruceblink/polygon-relay/pull/6)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48089430626)）。
 - [ ] Aerie：完整塔楼行走、碰撞及镜头原版对照。
 - [x] Pavilion：原版固定输送带，正向及镜像角色和刚体运送专项回归（[PR #7](https://github.com/bruceblink/polygon-relay/pull/7)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48091946816)）。
-- [ ] Pavilion：16 个消失平台。
+- [x] Pavilion：16 个消失平台的碰撞、接触收缩、消失、延迟恢复及重叠方块清理（[PR #9](https://github.com/bruceblink/polygon-relay/pull/9)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48093282980)）。
 - [ ] Pavilion：正式地图战斗专项回归。
 - [ ] Sewers：下降管通行规则。
 - [ ] Sewers：污水升降按钮和伤害区域。
