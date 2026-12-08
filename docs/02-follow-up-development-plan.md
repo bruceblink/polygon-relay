@@ -21,7 +21,9 @@
 | 1.5 其他入口和工具 | 标题页可进入正式开局和训练选关。 | 按批次 E 补齐设置、按键配置、实验模式、社区地图、关卡编辑器和自动驾驶。 |
 | 1.6 验收与冻结 | 使用 Godot 4.7.2 导入并无界面启动 `9548a10`，41 个回归脚本以固定 60 步每秒全部通过。项目默认以 1920 × 1080 窗口启动。早期 macOS 调试构建的实际窗口已验证该分辨率和首关移动。 | 按批次 F 完成当前版本的原版逐步对照、Windows 实机通关和存档验收，再冻结复刻基准。 |
 
-恢复开发后，先验证 `initial` 从出生点到出口的正常按键路径，再收完 Aerie 和 Pavilion 的草稿，随后处理 Sewers。批次 A 的其他关卡可以按关卡分配给不同子代理。主会话负责共用入口、回归和逐项提交推送。批次 B 完成后，补齐从正式开局到结算的整轮验收。
+`initial` 从出生点到出口的正常按键路径已验收：[PR #1](https://github.com/bruceblink/polygon-relay/pull/1) 的 [GitHub CI #48086122780](https://github.com/bruceblink/polygon-relay/actions/runs/48086122780) 通过全部 42 项回归。专项使用固定种子 59，不传送玩家或补给，不直接调用换关；通过移动、跳跃、出口充能及 play 卡片进入 Skyscrapers，并验证路线和生命延续。其他跨关状态由既有专项覆盖。下一步补齐 Aerie 和 Pavilion 的剩余事项，随后处理 Sewers。批次 A 的其他关卡可以按关卡分配给不同子代理。主会话负责共用入口、回归和逐项提交推送。批次 B 完成后，补齐从正式开局到结算的整轮验收。
+
+已建立 GitHub Actions 验收：代码变更运行 Godot 4.7.2 导入、启动和全量回归；纯 `README.md`、`docs/**`、`LICENSE` 文档变更不触发游戏 CI 或 Release 构建。三平台导出已通过 [Release build #48084669278](https://github.com/bruceblink/polygon-relay/actions/runs/48084669278)。实际平台窗口验收及原版对照仍按批次 F 执行。
 
 ## 后续批次
 
