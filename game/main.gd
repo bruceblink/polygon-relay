@@ -15,6 +15,7 @@ const REACTOR := preload("res://game/levels/campaign/reactor.gd")
 const SUBWAY := preload("res://game/levels/campaign/subway.gd")
 const FINAL := preload("res://game/levels/campaign/final.gd")
 const CAMPAIGN_ELEVATOR := preload("res://game/levels/mechanisms/campaign_elevator.gd")
+const VANISH_PLATFORM := preload("res://game/levels/mechanisms/vanish_platform.gd")
 const CORRIDOR_MECHANISMS := preload("res://game/levels/campaign/corridor_mechanisms.gd")
 const CAMPAIGN_ENEMIES := preload("res://game/campaign/campaign_enemies.gd")
 const BOOST_PAD := preload("res://game/levels/mechanisms/boost_pad.gd")
@@ -28,6 +29,7 @@ var _deflect_training: DEFLECT_TRAINING
 var _campaign_enemies := CAMPAIGN_ENEMIES.new()
 var _corridor_mechanisms: CORRIDOR_MECHANISMS
 var _campaign_elevators: Array[CAMPAIGN_ELEVATOR] = []
+var _vanish_platforms: Array[VANISH_PLATFORM] = []
 var _substructure_lasers: SUBSTRUCTURE_LASERS
 var _simulation_tick := 600
 var _jump_queued := false
@@ -334,6 +336,11 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 			_add_terrain_rectangle(TUTORIAL.EXIT_ROOF)
 	for rect: Rect2 in _room.terrain:
 		_add_terrain_rectangle(rect)
+	for rect: Rect2 in _room.get("vanish_platforms", []):
+		var platform := VANISH_PLATFORM.new()
+		platform.setup(rect)
+		_terrain.add_child(platform)
+		_vanish_platforms.append(platform)
 	for points: PackedVector2Array in _room.get("terrain_polygons", []):
 		var polygon := CollisionPolygon2D.new()
 		polygon.polygon = points
@@ -419,6 +426,8 @@ func _close_terrain() -> void:
 		remove_child(elevator)
 		elevator.queue_free()
 	_campaign_elevators.clear()
+	# 平台是本关地形的子节点，随旧关卡一并释放。
+	_vanish_platforms.clear()
 	for pad: BOOST_PAD in _boost_pads:
 		remove_child(pad)
 		pad.queue_free()
@@ -483,7 +492,17 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(_field_training):
 			var fire_pressed := Input.is_action_pressed(&"fire_gun") or _fire_queued
 			_fire_queued = false
+			# 波动枪使用地图轮廓而非射线，补入仍存在的动态平台轮廓。
+			if not _vanish_platforms.is_empty() and _field_training.weapons != null:
+				if _field_training.weapons.gun == &"wave" or not _field_training.weapons.waves.is_empty():
+					var wave_terrain := _field_training._terrain_polygons(_terrain)
+					for platform in _vanish_platforms:
+						if platform.is_present:
+							wave_terrain.append(platform.world_polygon())
+					_field_training.weapons.wave_terrain = wave_terrain
 			_field_training.advance(_player, field_pressed, fire_pressed, _simulation_tick)
+			for platform in _vanish_platforms:
+				platform.advance(_player, _field_training)
 			if _corridor_mechanisms != null:
 				_corridor_mechanisms.clear_blocks(_player, _field_training)
 			if _substructure_lasers != null:
