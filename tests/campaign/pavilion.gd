@@ -28,13 +28,14 @@ func _run() -> void:
 	quit()
 
 
-# 检查镜像边界、固定阶梯、出生出口和原版随机路线点。
+# 检查镜像边界、消失平台、出生出口和原版随机路线点。
 func _check_layout() -> bool:
 	seed(31)
 	var forward := MAP.room(false)
 	seed(31)
 	var mirrored := MAP.room(true)
-	if not _expect(forward.terrain.size() == 35 and mirrored.terrain.size() == forward.terrain.size()
+	if not _expect(forward.terrain.size() == 19 and mirrored.terrain.size() == forward.terrain.size()
+		and forward.vanish_platforms.size() == 16 and mirrored.vanish_platforms.size() == 16
 		and forward.dynamic_blocks.size() == 8 and forward.mob_spots.size() == 11,
 		"Pavilion keeps its layered collision, movable blocks and encounter sites"):
 		return false
@@ -48,6 +49,13 @@ func _check_layout() -> bool:
 		var reflected: Rect2 = mirrored.terrain[index]
 		if not _expect(reflected == Rect2(-source.end.x, source.position.y, source.size.x, source.size.y),
 			"Mirrored terrain rectangle %d preserves its dimensions" % index):
+			return false
+	for index in forward.vanish_platforms.size():
+		var source: Rect2 = forward.vanish_platforms[index]
+		var reflected: Rect2 = mirrored.vanish_platforms[index]
+		if not _expect(reflected == Rect2(-source.end.x, source.position.y, source.size.x, source.size.y)
+			and not forward.terrain.has(source) and not mirrored.terrain.has(reflected),
+			"Each source vanish platform is mirrored and not duplicated in static terrain"):
 			return false
 	if not _expect(forward.belts == [[Rect2(-525, 270, 2050, 75), 15.0]]
 		and mirrored.belts == [[Rect2(-1525, 270, 2050, 75), -15.0]],
@@ -88,7 +96,8 @@ func _play_route(seed_text: String, mirrored: bool, next_level: StringName) -> b
 	if not _check_carryover(next_level, route):
 		return false
 	_game._show_title()
-	var returned := _expect(_game._title.visible and _game._run_route == null and not paused,
+	var returned := _expect(_game._title.visible and _game._run_route == null and not paused
+		and _game._vanish_platforms.is_empty(),
 		"Returning to title clears the active Pavilion route")
 	_game.queue_free()
 	await process_frame
@@ -117,7 +126,8 @@ func _enter_pavilion(route: ROUTE) -> bool:
 func _check_loaded_room(mirrored: bool) -> bool:
 	var room := _game._room
 	var field := _game._field_training
-	if not _expect(room.title == "pavilion" and _game._terrain.get_child_count() == room.terrain.size() + 1
+	if not _expect(room.title == "pavilion" and _game._terrain.get_child_count() == room.terrain.size() + 1 + room.vanish_platforms.size()
+		and _game._vanish_platforms.size() == 16
 		and room.encounter.size() > 0 and field.research_orbs.size() == 1
 		and field._power_ups.size() >= 4,
 		"Pavilion loads its collision, enemy encounter and real campaign supplies"):
@@ -139,7 +149,7 @@ func _check_loaded_room(mirrored: bool) -> bool:
 	if not _expect((player.position.x - initial_x) * direction > 100.0,
 		"Direction input walks across the lower Pavilion route"):
 		return false
-	# 原版消失平台待机制接入后验收。
+	# 消失平台的完整物理生命周期由 pavilion_vanish.gd 独立验收。
 	return true
 
 

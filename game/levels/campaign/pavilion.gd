@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Pavilion 沿用原版的多层庭院和高处出口。固定平台保持碰撞，让玩家可逐层跳到出口。
+# Pavilion 沿用原版的多层庭院和高处出口，消失平台独立管理碰撞和计时。
 const TERRAIN := [
 	Rect2(-200, -750, 1500, 100), Rect2(-575, 0, 2150, 165), Rect2(-1300, 275, 4025, 3300),
 	Rect2(-1050, 0, 325, 50), Rect2(-775, 0, 50, 140), Rect2(-200, -750, 100, 600),
@@ -9,7 +9,7 @@ const TERRAIN := [
 	Rect2(-1300, -1800, 250, 2300), Rect2(650, -1800, 225, 225),
 	Rect2(-575, -1800, 50, 200), Rect2(-1050, -1800, 525, 75), Rect2(-1050, -1450, 700, 75),
 ]
-const PLATFORMS := [
+const VANISH_PLATFORMS := [
 	Rect2(-725, 13, 150, 25), Rect2(-525, -150, 425, 150), Rect2(-475, -300, 275, 150),
 	Rect2(-425, -450, 225, 150), Rect2(-375, -600, 175, 150), Rect2(-325, -750, 125, 150),
 	Rect2(1900, -25, 325, 25), Rect2(1925, -375, 275, 25), Rect2(1950, -725, 225, 25),
@@ -45,9 +45,10 @@ static func room(mirrored: bool) -> Dictionary:
 	var terrain: Array[Rect2] = []
 	for rect: Rect2 in TERRAIN:
 		terrain.append(_mirror_rect(rect, mirrored))
-	for rect: Rect2 in PLATFORMS:
-		terrain.append(_mirror_rect(rect, mirrored))
-	# 复用原版的两组随机支撑块高度，固定碰撞避免入口需要未接线的消失平台。
+	var vanish_platforms: Array[Rect2] = []
+	for rect: Rect2 in VANISH_PLATFORMS:
+		vanish_platforms.append(_mirror_rect(rect, mirrored))
+	# 复用原版的两组随机支撑块高度。
 	if randf() < 0.5:
 		terrain.append(_mirror_rect(Rect2(500, -1350, 525, 425), mirrored))
 		terrain.append(_mirror_rect(Rect2(25, -1050, 300, 198), mirrored))
@@ -67,6 +68,7 @@ static func room(mirrored: bool) -> Dictionary:
 	var header_shadow := _mirror_rect(Rect2(-575, 150, 2150, 150), mirrored)
 	return {
 		"title": "pavilion", "terrain": terrain, "dynamic_blocks": blocks,
+		"vanish_platforms": vanish_platforms,
 		"belts": [[_mirror_rect(MOVER, mirrored), MOVER_SPEED * direction]],
 		"spawn": Vector2(900.0 if mirrored else -900.0, 225.0),
 		"exit": Vector2(exit_x, -1475.0), "exit_bottom": 25.0,
