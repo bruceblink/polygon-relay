@@ -33,6 +33,9 @@
 
 #### 从哪里继续
 
+2026 年 12 月 8 日：Aerie 入口布局修正（[PR #6](https://github.com/bruceblink/polygon-relay/pull/6)）与 Pavilion 固定输送带（[PR #7](https://github.com/bruceblink/polygon-relay/pull/7)）均已通过 GitHub CI 并合并。后者首轮失败是固定机关测试夹具与原版入口方块干涉；修复后 [CI #48091946816](https://github.com/bruceblink/polygon-relay/actions/runs/48091946816) 42 项全部通过。测试只验证局部机制，不替代真实出生点至出口完整通关。Aerie 的辅助踏板和中塔补偿横梁保留待批次 F 对照。Pavilion 下一项为消失平台。
+
+
 下表的种子已用路线生成器核对首个候选关、镜像和下一关，核对时固定 `branch_roll` 为 `0.12`。复测 Aerie 时还要记录独立抽取的正向或反向入口。
 
 Aerie 和 Pavilion 的原始草稿保存在本地 Git stash `844870b`。未验证的 Pavilion 当前目录迁移草稿保存在 `9071583`。隔离副本已复现表中的失败点。恢复时将地图迁入 `game/levels/campaign/`，将专项测试迁入 `tests/campaign/`，并更新 `game/main.gd` 的关卡注册和草稿的资源引用。
