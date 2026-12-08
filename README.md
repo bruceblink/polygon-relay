@@ -21,7 +21,8 @@
 - 正式敌人：7 类普通敌人和 4 类首领已接入现有战斗系统，仍有原版差异。
 - 历史回归：游戏提交 `9548a10` 在 Godot 4.7.2 下通过导入、无界面启动和 41 个固定 60 步每秒的回归脚本。此记录不代表本次重新运行或所有功能均达到原版一致性。
 - 当前阻塞：三个后段分支关均缺失，正式路线不能完整到达结算。
-- 当前优先项：首关出生点至出口的完整输入回归（[PR #1](https://github.com/bruceblink/polygon-relay/pull/1)，待实际运行验收）；随后补齐 Aerie、Pavilion 的剩余事项并接入 Sewers。
+- 最新 GitHub CI 回归：[CI #48086122780](https://github.com/bruceblink/polygon-relay/actions/runs/48086122780) 对 [PR #1](https://github.com/bruceblink/polygon-relay/pull/1) 执行 42 项测试，全部通过；首关纯输入通关已验收并合并。
+- 当前优先项：补齐 Aerie、Pavilion 的剩余事项并接入 Sewers。
 
 ### 清单维护规则
 
@@ -62,7 +63,7 @@
 
 - [x] 固定种子路线生成、难度设置、开局补给和正式换关机制。
 - [x] 缺失地图提示，保留当前关和路线位置。
-- [ ] 首关 `initial` 出生点至出口的纯玩家输入回归，实际运行并通过（PR #1）。
+- [x] 首关 `initial` 出生点至出口的纯玩家输入回归，实际运行并通过（[PR #1](https://github.com/bruceblink/polygon-relay/pull/1)，[CI #48086122780](https://github.com/bruceblink/polygon-relay/actions/runs/48086122780)）。
 - [ ] Aerie：原版反向入口、完整塔楼行走与碰撞及镜头对照。
 - [ ] Pavilion：原版移动平台。
 - [ ] Pavilion：16 个消失平台。
@@ -126,7 +127,7 @@
 #### 专用关（4/7 已接入，含后段分支）
 
 - [x] `initial`：地图接入及已有专项回归。
-  - [ ] 从出生点正常操作完整通关并进入下一关，核对适用的地图方向与跨关状态。
+  - [x] 从出生点正常操作完整通关并进入下一关（固定种子 59，无武器路径；验证生命与路线延续，其他跨关状态由既有专项覆盖）。
 - [x] `reactor`：地图接入及已有专项回归（原创布局，原版差异待对照）。
   - [ ] 从出生点正常操作完整通关并进入下一关，核对适用的地图方向与跨关状态。
 - [x] `subway`：地图接入及已有专项回归（原创布局，原版差异待对照）。
@@ -418,7 +419,7 @@
 
 ## GitHub Actions
 
-- [Godot CI](.github/workflows/ci.yml)：在非纯文档 PR 和主线提交上运行，固定 Godot 4.7.2，执行导入、无界面启动和全部 `tests/*/*.gd` 回归。任何非零退出、超时或脚本/引擎错误均使检查失败；逐项日志和结果可从 Actions 下载。
+- [Godot CI](.github/workflows/ci.yml)：仅修改 `README.md`、`docs/**` 或 `LICENSE` 的 PR 与主线推送不触发游戏 CI 或 Release 构建；包含游戏代码、测试、构建配置或其他非文档变更的 PR 按工作流条件执行。固定 Godot 4.7.2，执行导入、无界面启动和全部 `tests/*/*.gd` 回归。任何非零退出、超时或脚本/引擎错误均使检查失败；逐项日志和结果可从 Actions 下载。
 - [Release build](.github/workflows/release.yml)：导出配置或构建脚本发生变化时在 PR 中验证构建；手动运行仅生成构建产物。推送主线上已有提交的版本标签（例如 `v0.1.0`）时，先完整复跑 CI，成功后构建 Linux x86_64、Windows x86_64 和 macOS Universal（Intel/Apple Silicon）安装包压缩文件，并发布带 SHA-256 校验和的 GitHub Release。已有 Release 不覆盖。
 - 引擎及匹配的导出模板从官方固定版本下载，使用 SHA-256 校验并缓存下载包。第三方 Actions 固定至具体提交。
 - Linux 导出产物执行无界面启动；Windows 和 macOS 仅执行交叉导出及归档结构检查，不能替代实际平台窗口验收。macOS 使用 ad-hoc 签名，尚未配置 Developer ID 或公证；Windows 尚未配置代码签名。
