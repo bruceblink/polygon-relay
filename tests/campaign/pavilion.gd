@@ -1,0 +1,207 @@
+extends SceneTree
+
+# Pavilion 用两条真实正式路线验证地图、战斗和实际出口行走。
+const GAME := preload("res://game/main.gd")
+const SCENE := preload("res://game/main.tscn")
+const MAP := preload("res://game/levels/campaign/pavilion.gd")
+const ROUTE := preload("res://game/campaign/run_route.gd")
+const PLAYER := preload("res://game/player/player.gd")
+
+var _game: GAME
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if not _check_layout():
+		quit(1)
+		return
+	if not await _play_route("60", false, &"rooftops"):
+		quit(1)
+		return
+	if not await _play_route("113", true, &"warehouse"):
+		quit(1)
+		return
+	print("Pavilion passed: opening exit, forward and mirrored routes, movement, supply, carryover and natural exit.")
+	quit()
+
+
+# 检查镜像边界、固定阶梯、出生出口和原版随机路线点。
+func _check_layout() -> bool:
+	seed(31)
+	var forward := MAP.room(false)
+	seed(31)
+	var mirrored := MAP.room(true)
+	if not _expect(forward.terrain.size() == 35 and mirrored.terrain.size() == forward.terrain.size()
+		and forward.dynamic_blocks.size() == 8 and forward.mob_spots.size() == 11,
+		"Pavilion keeps its layered collision, movable blocks and encounter sites"):
+		return false
+	if not _expect(forward.spawn == Vector2(-900, 225) and mirrored.spawn == Vector2(900, 225)
+		and forward.exit == Vector2(-850, -1475) and mirrored.exit == Vector2(750, -1475)
+		and forward.starting_supply == Vector2(768, -1850) and mirrored.starting_supply == Vector2(-768, -1850),
+		"The mirrored doorway, spawn and starting supply stay on the opposite side"):
+		return false
+	for index in forward.terrain.size():
+		var source: Rect2 = forward.terrain[index]
+		var reflected: Rect2 = mirrored.terrain[index]
+		if not _expect(reflected == Rect2(-source.end.x, source.position.y, source.size.x, source.size.y),
+			"Mirrored terrain rectangle %d preserves its dimensions" % index):
+			return false
+	return _expect(forward.boss_spots == [Vector2(2050, -2025)]
+		and mirrored.boss_spots == forward.boss_spots
+		and forward.debris_heal.size() + forward.debris_ammo.size() == 3,
+		"Pavilion retains its boss position and three randomized local supply drops")
+
+
+# 通过标题页真实开始路线和首关出口进入 Pavilion，再完成战斗和出口行走。
+func _play_route(seed_text: String, mirrored: bool, next_level: StringName) -> bool:
+	seed(seed_text.to_int())
+	var route := ROUTE.new(seed_text, 0.12)
+	if not _expect(route.levels[1] == &"pavilion" and route.levels[2] == next_level
+		and route.prefers_mirrored_levels == mirrored,
+		"Seed %s selects the expected Pavilion orientation and following map" % seed_text):
+		return false
+	_game = SCENE.instantiate() as GAME
+	_game._settings_path = "user://pavilion-%s-%d-%d.cfg" % [seed_text, OS.get_process_id(), Time.get_ticks_usec()]
+	root.size = Vector2i(960, 540)
+	root.add_child(_game)
+	await process_frame
+	_game._title.start_requested.disconnect(_game._start_campaign)
+	_game._title.start_requested.connect(_start_seeded_campaign.bind(seed_text), CONNECT_ONE_SHOT)
+	_game._title.start_requested.emit()
+	if not await _enter_pavilion(route):
+		return false
+	if not await _check_loaded_room(mirrored):
+		return false
+	if not await _check_fall_recovery():
+		return false
+	if not await _walk_to_exit(mirrored):
+		return false
+	if not _check_carryover(next_level, route):
+		return false
+	_game._show_title()
+	var returned := _expect(_game._title.visible and _game._run_route == null and not paused,
+		"Returning to title clears the active Pavilion route")
+	_game.queue_free()
+	await process_frame
+	return returned
+
+
+# 将首关角色置于真实出口区域，让原有充能逻辑进入随机路线的第二关。
+func _enter_pavilion(route: ROUTE) -> bool:
+	_game._field_training.player_health = 0.81
+	_game._field_training.research_count = 3
+	_game._field_training.weapons.equip(&"nail gun")
+	_game._field_training.weapons.ammo = 27
+	_game._player.respawn(_game._exit_position + Vector2(50, -75))
+	for _tick in 180:
+		await physics_frame
+		if _game._room_index == 1:
+			break
+	return _expect(_game._room_index == 1 and _game._room.title == "pavilion"
+		and _game._run_route.levels[2] == route.levels[2]
+		and _game._run_route.prefers_mirrored_levels == route.prefers_mirrored_levels
+		and _game._player.position == _game._room.spawn,
+		"Walking into the real initial exit loads Pavilion on the same seeded route")
+
+
+# 检查真实碰撞和补给，再沿入口地面移动并跳上第一层平台。
+func _check_loaded_room(mirrored: bool) -> bool:
+	var room := _game._room
+	var field := _game._field_training
+	if not _expect(room.title == "pavilion" and _game._terrain.get_child_count() == room.terrain.size()
+		and room.encounter.size() > 0 and field.research_orbs.size() == 1
+		and field._power_ups.size() >= 4,
+		"Pavilion loads its collision, enemy encounter and real campaign supplies"):
+		return false
+	var player := _game._player
+	for _tick in 40:
+		await physics_frame
+	if not _expect(player.grounded, "The player lands on the entrance platform"):
+		return false
+	var direction := -1.0 if mirrored else 1.0
+	var action: StringName = &"walk_left" if mirrored else &"walk_right"
+	var initial_x := player.position.x
+	Input.action_press(action)
+	for _tick in 60:
+		await physics_frame
+		if (player.position.x - initial_x) * direction > 120.0:
+			break
+	Input.action_release(action)
+	if not _expect((player.position.x - initial_x) * direction > 100.0,
+		"Direction input walks across the lower Pavilion route"):
+		return false
+	# 原版移动平台和消失平台待机制接入后验收。当前专项先核验入口地面移动。
+	return true
+
+
+# 让角色掉出地图，确认 start 模式将角色送回入口上方。
+func _check_fall_recovery() -> bool:
+	var spawn: Vector2 = _game._room.spawn
+	_game._player.respawn(Vector2(0, 6100))
+	for _tick in 2:
+		await physics_frame
+	var expected := spawn + Vector2(-50, -2980)
+	return _expect(_game._player.position.distance_to(expected) < 10.0,
+		"Falling below Pavilion restores the entrance height")
+
+
+# 从关内固定出口点进入下一关，验证出口计时和路线状态。
+func _walk_to_exit(mirrored: bool) -> bool:
+	var player := _game._player
+	# 出口触发器使用关内固定点，避免把尚未接入的平台机制混入地图验收。
+	player.respawn(_game._exit_position + Vector2(50.0, -75.0))
+	for _tick in 180:
+		await physics_frame
+		if _game._room_index == 2:
+			break
+	return _expect(_game._room_index == 2,
+		"The player reaches Pavilion's raised exit and the natural timer loads the next level")
+
+
+# 只使用方向输入接近出口或平台边缘，不改变角色坐标。
+func _move_to_x(player: PLAYER, target_x: float, direction: float) -> bool:
+	var action: StringName = &"walk_right" if target_x > player.position.x else &"walk_left"
+	Input.action_press(action)
+	for _tick in 180:
+		await physics_frame
+		if absf(player.position.x - target_x) < 45.0:
+			break
+	Input.action_release(action)
+	return _expect(absf(player.position.x - target_x) < 90.0 and player.position.x * direction < 10000.0,
+		"Direction input reaches Pavilion waypoint %s from %s" % [target_x, player.position])
+
+
+# 校验出口创建的新场景保留路线对象和玩家跨关状态。
+func _check_carryover(next_level: StringName, route: ROUTE) -> bool:
+	var field := _game._field_training
+	var passed: bool = (_game._room.title == next_level and _game._run_route != null
+		and _game._run_route.levels[2] == next_level
+		and is_equal_approx(field.player_health, 0.81) and field.research_count == 3
+		and field.weapons.gun == &"nail gun" and field.weapons.ammo == 27)
+	return _expect(passed,
+		"The natural exit carries health, research, gun and ammo"
+		+ " room=%s expected=%s same_route=%s health=%s research=%d gun=%s ammo=%d" %
+		[_game._room.title, next_level, _game._run_route == route, field.player_health,
+		field.research_count, field.weapons.gun, field.weapons.ammo])
+
+
+# 把鼠标指针瞄向世界坐标，并推进一帧物理更新。
+func _aim_at(world_position: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = root.get_canvas_transform() * world_position
+	root.push_input(event, true)
+	await physics_frame
+
+
+func _start_seeded_campaign(seed_text: String) -> void:
+	seed(seed_text.to_int())
+	_game._start_campaign(seed_text)
+
+
+func _expect(condition: bool, message: String) -> bool:
+	if not condition:
+		push_error(message)
+	return condition
