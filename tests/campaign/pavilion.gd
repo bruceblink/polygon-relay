@@ -6,8 +6,11 @@ const SCENE := preload("res://game/main.tscn")
 const MAP := preload("res://game/levels/campaign/pavilion.gd")
 const ROUTE := preload("res://game/campaign/run_route.gd")
 const PLAYER := preload("res://game/player/player.gd")
+const STARTER := preload("res://game/combat/enemies/starter_enemy.gd")
+const BLOCK := preload("res://game/levels/objects/field_block.gd")
 
 var _game: GAME
+var _impact_count := 0
 
 
 func _initialize() -> void:
@@ -24,7 +27,7 @@ func _run() -> void:
 	if not await _play_route("113", true, &"warehouse"):
 		quit(1)
 		return
-	print("Pavilion passed: opening exit, forward and mirrored routes, movement, conveyor, supply, carryover and natural exit.")
+	print("Pavilion passed: opening exit, forward and mirrored routes, movement, conveyor, supply, live combat, movable remnant, carryover and natural exit.")
 	quit()
 
 
@@ -91,9 +94,13 @@ func _play_route(seed_text: String, mirrored: bool, next_level: StringName) -> b
 		return false
 	if not await _check_fall_recovery():
 		return false
+	if not await _check_combat(mirrored):
+		return false
+	var before_exit := _game._field_training.campaign_state()
+	var health_before_exit := _game._field_training.player_health
 	if not await _walk_to_exit(mirrored):
 		return false
-	if not _check_carryover(next_level, route):
+	if not _check_carryover(next_level, route, before_exit, health_before_exit):
 		return false
 	_game._show_title()
 	var returned := _expect(_game._title.visible and _game._run_route == null and not paused
@@ -202,6 +209,76 @@ func _check_fall_recovery() -> bool:
 		"Falling below Pavilion restores the entrance height")
 
 
+# 真实正式遭遇的战斗回归。选择关卡已生成的普通敌人，在开阔下层设置
+# 固定射击观察点；仅冻结该目标的移动，不修改其生命、受伤倍率或碰撞。
+# 该用例不是出生点完整通关或原版敌人 AI 验收。
+func _check_combat(mirrored: bool) -> bool:
+	var field := _game._field_training
+	var player := _game._player
+	var direction := -1.0 if mirrored else 1.0
+	var enemy: STARTER
+	for candidate: STARTER in field.enemies:
+		if not candidate.is_boss and not candidate.is_shield and not candidate.shielded \
+			and candidate.leaves_remnant and candidate.health >= 0.01:
+			enemy = candidate
+			break
+	if not _expect(enemy != null, "The seeded Pavilion encounter contains a live ordinary enemy with a remnant"):
+		return false
+	# x=1850..2225 的下层开阔区域，地面 y=275；其上层平台不会遮挡水平射线。
+	player.respawn(Vector2(1850.0 * direction, 195.0))
+	for _tick in 25:
+		await physics_frame
+		if player.grounded:
+			break
+	if not _expect(player.grounded and is_instance_valid(enemy) and enemy in field.enemies,
+		"The combat fixture settles on Pavilion terrain with a live campaign target"):
+		return false
+	enemy.freeze = true
+	await physics_frame
+	enemy.position = player.look_origin() + Vector2(160.0 * direction, 0.0)
+	enemy.linear_velocity = Vector2.ZERO
+	enemy.angular_velocity = 0.0
+	await physics_frame
+	await physics_frame
+
+	var original_health := enemy.health
+	var original_ammo := field.weapons.ammo
+	var original_blocks: Array[BLOCK] = field._blocks.duplicate()
+	var impacts_before := _impact_count
+	field.weapons.enemy_impact.connect(_on_enemy_impact)
+	Input.action_press(&"fire_gun")
+	for _tick in range(300):
+		if not is_instance_valid(enemy):
+			break
+		await _aim_at(enemy.position)
+		if field.weapons.ammo <= 0:
+			break
+	Input.action_release(&"fire_gun")
+	for _tick in 3:
+		await physics_frame
+	if not _expect(not is_instance_valid(enemy) and _impact_count > impacts_before
+		and field.weapons.ammo < original_ammo and field.weapons.ammo > 0,
+		"Actual nail-gun fire kills the campaign enemy (initial health=%s, ammo=%d->%d, impacts=%d)"
+		% [original_health, original_ammo, field.weapons.ammo, _impact_count - impacts_before]):
+		return false
+	var remnant: BLOCK
+	for candidate: BLOCK in field._blocks:
+		if candidate not in original_blocks and candidate.position.distance_to(player.position) < 420.0:
+			remnant = candidate
+			break
+	if not _expect(is_instance_valid(remnant) and remnant.mass > 0.0 and remnant.collision_layer == 4,
+		"The death creates an actual movable colliding block, not only a visual effect"):
+		return false
+	# 跨关验证沿用真实场景携带状态接口；不将测试夹具恢复手持状态计作拾取操作验收。
+	field.field.restore_held_block(remnant, player)
+	return _expect(field.field.holding and field.field.target == remnant,
+		"The newly generated remnant is compatible with the carryover state")
+
+
+func _on_enemy_impact(_at: Vector2, _damage: float) -> void:
+	_impact_count += 1
+
+
 # 从关内固定出口点进入下一关，验证出口计时和路线状态。
 func _walk_to_exit(mirrored: bool) -> bool:
 	var player := _game._player
@@ -229,17 +306,30 @@ func _move_to_x(player: PLAYER, target_x: float, direction: float) -> bool:
 
 
 # 校验出口创建的新场景保留路线对象和玩家跨关状态。
-func _check_carryover(next_level: StringName, route: ROUTE) -> bool:
+func _check_carryover(next_level: StringName, route: ROUTE, before_exit: Dictionary,
+	health_before_exit: float) -> bool:
 	var field := _game._field_training
 	var passed: bool = (_game._room.title == next_level and _game._run_route != null
 		and _game._run_route.levels[2] == next_level
-		and is_equal_approx(field.player_health, 0.81) and field.research_count == 3
-		and field.weapons.gun == &"nail gun" and field.weapons.ammo == 27)
-	return _expect(passed,
-		"The natural exit carries health, research, gun and ammo"
-		+ " room=%s expected=%s same_route=%s health=%s research=%d gun=%s ammo=%d" %
-		[_game._room.title, next_level, _game._run_route == route, field.player_health,
-		field.research_count, field.weapons.gun, field.weapons.ammo])
+		and _game._run_route.prefers_mirrored_levels == route.prefers_mirrored_levels
+		and is_equal_approx(field.player_health, health_before_exit)
+		and field.research_count == int(before_exit.research)
+		and field.weapons.gun == before_exit.gun and field.weapons.ammo == int(before_exit.ammo))
+	if not _expect(passed,
+		"The natural exit carries actual post-combat health, research, gun and ammunition"):
+		return false
+	var held: Dictionary = before_exit.held
+	if not _expect(not held.is_empty() and field.field.holding and is_instance_valid(field.field.target),
+		"The actual enemy remnant survives the transition as a held block"):
+		return false
+	# 持有时形状会持续转动，因此比较顶点数和质量，而非逐帧角度。
+	var points: PackedVector2Array = held.vertices
+	var twice_area := 0.0
+	for i in points.size():
+		twice_area += points[i].cross(points[(i + 1) % points.size()])
+	return _expect(field.field.target.vertices.size() == points.size()
+		and is_equal_approx(field.field.target.mass, absf(twice_area) * 0.0005),
+		"The carried remnant keeps its physical shape and mass across levels")
 
 
 # 把鼠标指针瞄向世界坐标，并推进一帧物理更新。
