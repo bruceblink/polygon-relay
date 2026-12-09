@@ -123,7 +123,7 @@ static func _door_wall(at: Vector2, terrain: Array[Rect2], blocks: Array[Rect2],
 
 
 # 原版入口仅有一个房间模板，其第一束激光和入口踏板有两种互斥变体。
-# 激光和开关的运行时分离，后续真实旋转开关提供 enabled 状态。
+# 激光和开关的运行时分离，真实旋转开关通过 labs_entry_mechanisms.gd 提供 enabled 状态。
 static func entrance(at: Vector2, variant: int, rng: RandomNumberGenerator) -> Dictionary:
 	var terrain: Array[Rect2] = [
 		Rect2(at + Vector2(1700, -760), Vector2(100, 20)),
