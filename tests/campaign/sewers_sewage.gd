@@ -128,17 +128,26 @@ func _check_orientation(mirrored: bool) -> bool:
 		return false
 	room.field.energy = 0.02
 	controller.advance(player, room, 2005)
-	if not _expect(is_equal_approx(room.player_health, 0.775) and is_equal_approx(room.field.energy, 0.02)
-		and room._hurt_cooldown == 0, "At the exact energy threshold liquid damages health using depth and difficulty"):
+	# depth=2, 默认受伤倍率=1：5 * 0.0025 * (0.5 * 2) = 0.0125。
+	if not _expect(is_equal_approx(room.player_health, 0.7875) and is_equal_approx(room.field.energy, 0.02)
+		and room._hurt_cooldown == 0, "At the exact energy threshold the default depth-two damage is 0.0125: health=%s defense=%s" % [room.player_health, room._campaign_defense]):
 		return false
 	controller.advance(player, room, 2010)
-	if not _expect(is_equal_approx(room.player_health, 0.75), "Liquid damage does not introduce extra immunity"):
+	if not _expect(is_equal_approx(room.player_health, 0.775), "Liquid damage does not introduce extra immunity"):
 		return false
 	room._hurt_cooldown = 1
 	controller.advance(player, room, 2015)
-	if not _expect(is_equal_approx(room.player_health, 0.75), "Existing damage immunity protects against liquid damage"):
+	if not _expect(is_equal_approx(room.player_health, 0.775), "Existing damage immunity protects against liquid damage"):
 		return false
 	room._hurt_cooldown = 0
+	# 使用生产难度配置与分发器初始化低难度倍率，不直接修改伤害倍率。
+	var easier: Array[StringName] = []
+	room.set_difficulty_options(easier)
+	room.spawn_campaign_enemies([], 2020)
+	controller.advance(player, room, 2020)
+	if not _expect(is_equal_approx(room.player_health, 0.76875) and is_equal_approx(room._campaign_defense, 0.5),
+		"Low difficulty halves depth-two liquid damage: health=%s defense=%s" % [room.player_health, room._campaign_defense]):
+		return false
 	player.respawn(Vector2(0, -150))
 
 	# 两个真实补给刚体采用相同初始速度；池内补给应比池外补给下落更慢。
