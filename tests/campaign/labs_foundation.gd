@@ -80,6 +80,10 @@ func _check_layout(data: Dictionary, variant: int) -> bool:
 			exit = spec
 		elif spec.role == &"up_down":
 			tall = spec
+		elif spec.role == &"loot":
+			if not _expect(data.loot_room.origin == spec.origin and data.loot_room.reward_at.x == spec.origin.x + 998.0,
+				"The chosen reward chamber and pickup follow the procedural room offset"):
+				return false
 		elif spec.role == &"empty":
 			if not _expect(data.empty_room.origin == spec.origin and data.empty_room.variant == spec.variant
 				and data.empty_room.direction == (-1.0 if spec.origin.x == 0.0 else 1.0),
