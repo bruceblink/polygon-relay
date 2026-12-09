@@ -25,6 +25,8 @@ const BOOST_PAD := preload("res://game/levels/mechanisms/boost_pad.gd")
 const DEFLECT_TRAINING := preload("res://game/levels/training/deflect_training.gd")
 const TRAINING_RETURN_SECONDS := 6.0
 const CAMPAIGN_DEATH_RETURN_SECONDS := 5.0
+const CAMPAIGN_WIN_RETURN_SECONDS := 6.0
+const FINAL_LOCK_NOTICE := "Defeat the remaining bosses to finish."
 
 var _boost_pads: Array[BOOST_PAD] = []
 var _terrain: StaticBody2D
@@ -96,6 +98,11 @@ func _input(event: InputEvent) -> void:
 		_cursor = event.position
 	if event.is_echo():
 		return
+	if _campaign_win_age >= 0.0:
+		if event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"ui_cancel"):
+			_show_title()
+			get_viewport().set_input_as_handled()
+		return
 	if _training_finish_age >= 0.0 or _campaign_death_age >= 0.0:
 		return
 	if _opening_exit.visible:
@@ -142,6 +149,7 @@ func _show_title() -> void:
 	_room_index = -1
 	_training_finish_age = -1.0
 	_campaign_death_age = -1.0
+	_campaign_win_age = -1.0
 	_title.show()
 	_player.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -152,13 +160,20 @@ func _start_campaign(seed_text: String = "") -> void:
 	if seed_text.is_empty():
 		seed_text = str(floori(Time.get_unix_time_from_system() * 1000.0) % 100000)
 	_run_route = RUN_ROUTE.new(seed_text, randf())
+	_run_route.restrict_to_research_levels()
 	_campaign_enemies.reset_spawn_order(_run_route, _difficulty_options)
 	_set_up_room(0, INITIAL_ROOM.ROOM, false, true)
 
 
-# 只有已实现的路线目的地可以加载。缺少地图时保留当前关和路线位置。
+# 仅加载已注册地图。终局结算不再访问路线数组之外的索引。
 func _advance_campaign() -> void:
+	if _run_route == null or _campaign_win_age >= 0.0 or _campaign_death_age >= 0.0:
+		return
 	var next_index := _room_index + 1
+	if next_index >= _run_route.levels.size():
+		if _room.get("title") == "final" and not _final_boss_alive():
+			_finish_campaign()
+		return
 	var next_level := _run_route.levels[next_index]
 	var room: Dictionary
 	match next_level:
@@ -203,6 +218,22 @@ func _advance_campaign() -> void:
 	_campaign_enemies.advance_pool()
 	room.encounter = _campaign_enemies.encounter(room, next_index)
 	_set_up_room(next_index, room, true)
+
+
+func _final_boss_alive() -> bool:
+	return is_instance_valid(_field_training) and _field_training.enemies.any(
+		func(enemy) -> bool: return enemy.is_boss and enemy.health >= 0.01)
+
+
+func _finish_campaign() -> void:
+	if _campaign_win_age >= 0.0:
+		return
+	_campaign_notice.hide()
+	_exit_ticks = 0
+	_campaign_win_age = 0.0
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_hud.queue_redraw()
 
 
 func _campaign_exit_reached() -> void:
@@ -313,6 +344,7 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 	var campaign_state := _field_training.campaign_state() if campaign and advancing else {}
 	_close_terrain()
 	_room_index = index
+	_campaign_win_age = -1.0
 	_room = room
 	_instruction_done = false
 	_field_instruction = 0
@@ -481,7 +513,8 @@ func _add_terrain_rectangle(rect: Rect2) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _room_index < 0 or _is_paused or _gun_draft.visible or _opening_exit.visible or _campaign_death_age >= 0.0:
+	if _room_index < 0 or _is_paused or _gun_draft.visible or _opening_exit.visible \
+		or _campaign_death_age >= 0.0 or _campaign_win_age >= 0.0:
 		return
 	_simulation_tick += 1
 	for elevator in _campaign_elevators:
@@ -582,6 +615,13 @@ func _recover_campaign_fall() -> void:
 func _process(delta: float) -> void:
 	if _room_index < 0:
 		return
+	if _campaign_win_age >= 0.0:
+		_campaign_win_age += delta
+		if _campaign_win_age >= CAMPAIGN_WIN_RETURN_SECONDS:
+			_show_title()
+		else:
+			_hud.queue_redraw()
+		return
 	if _campaign_death_age >= 0.0:
 		_campaign_death_age += delta
 		if _campaign_death_age >= CAMPAIGN_DEATH_RETURN_SECONDS:
@@ -612,6 +652,17 @@ func _process(delta: float) -> void:
 func _update_exit() -> bool:
 	var offset := _player.position - _exit_position
 	var inside := offset.x > 0.0 and offset.x < 100.0 and offset.y > -250.0 and offset.y < 35.0
+	if _run_route != null and _room.get("title") == "final":
+		if _final_boss_alive():
+			_exit_ticks = 0
+			if inside:
+				_campaign_notice.text = FINAL_LOCK_NOTICE
+				_campaign_notice.show()
+			elif _campaign_notice.text == FINAL_LOCK_NOTICE:
+				_campaign_notice.hide()
+			return false
+		if _campaign_notice.text == FINAL_LOCK_NOTICE:
+			_campaign_notice.hide()
 	if _campaign_notice.visible:
 		if inside:
 			return false

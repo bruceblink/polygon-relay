@@ -57,6 +57,7 @@ var _field_instruction := 0
 var _is_paused := false
 var _training_finish_age := -1.0
 var _campaign_death_age := -1.0
+var _campaign_win_age := -1.0
 var _exit_ticks := 0
 var _edge_zoom := 1.0
 var _zoom_scale := TUTORIAL.ZOOM_SCALE
@@ -112,7 +113,9 @@ func _render_setup(load_room: Callable, start_campaign: Callable, advance_campai
 	_opening_exit.hide()
 	ui.add_child(_campaign_notice)
 	_campaign_notice.add_theme_font_override("font", HUD_FONT)
-	_campaign_notice.add_theme_color_override("font_color", Color("#222222"))
+	_campaign_notice.add_theme_color_override("font_color", Color.WHITE)
+	_campaign_notice.add_theme_color_override("font_outline_color", Color.BLACK)
+	_campaign_notice.add_theme_constant_override("outline_size", 4)
 	_campaign_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_campaign_notice.hide()
 	_title.start_requested.connect(start_campaign)
@@ -304,6 +307,17 @@ func _arch(origin: Vector2, bottom: float, top_control: float) -> PackedVector2A
 func _draw_hud() -> void:
 	var size := get_viewport_rect().size
 	if _room_index < 0:
+		return
+	if _campaign_win_age >= 0.0:
+		_hud.draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.08, 0.12, 0.88))
+		var result := "Campaign complete"
+		var hint := "Enter / Esc: return to title"
+		var result_size := HUD_FONT.get_string_size(result, HORIZONTAL_ALIGNMENT_LEFT, -1, 28)
+		var hint_size := HUD_FONT.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
+		_hud.draw_string(HUD_FONT, Vector2((size.x - result_size.x) / 2.0, size.y / 2.0),
+			result, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color.WHITE)
+		_hud.draw_string(HUD_FONT, Vector2((size.x - hint_size.x) / 2.0, size.y / 2.0 + 40.0),
+			hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 		return
 	if _campaign_death_age >= 0.0:
 		var fade := Color("#e2e9ec")

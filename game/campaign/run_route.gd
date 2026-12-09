@@ -11,6 +11,12 @@ const COMMUNITY_PROGRESSION_LEVELS := [
 ]
 const LATE_BRANCHES := [&"interferometer", &"factory", &"reservoir"]
 const RANDOM_LEVEL_COUNT := 9
+# 收尾版只使用主场景已经注册的地图。历史路线构造仍供原版对照测试使用。
+const RESEARCH_LEVELS := [
+	&"rooftops", &"skyscrapers", &"warehouse", &"highrise", &"office", &"aerie",
+	&"satellite", &"sewers", &"pavilion", &"substructure", &"corridor",
+]
+const RESEARCH_SPECIAL_LEVELS := [&"initial", &"reactor", &"subway", &"final"]
 
 var levels: Array[StringName] = []
 var prefers_mirrored_levels := false
@@ -49,6 +55,22 @@ func _init(seed_text: String, branch_roll: float, banned: Array[StringName] = []
 	levels.push_back(LATE_BRANCHES[floori(branch_roll * LATE_BRANCHES.size())])
 	levels.push_front(&"initial")
 	levels.append_array([&"subway", &"final"])
+
+
+# 收尾版保留已可用的种子位置和原有随机数状态，用未使用的现有地图替代缺失目的地。
+# 后段分支位置也使用现有关卡，不再补做原版分支。
+func restrict_to_research_levels() -> void:
+	var spare: Array[StringName] = []
+	for name: StringName in RESEARCH_LEVELS:
+		if name not in levels:
+			spare.append(name)
+	for index in levels.size():
+		if levels[index] in RESEARCH_LEVELS or levels[index] in RESEARCH_SPECIAL_LEVELS:
+			continue
+		if not spare.is_empty():
+			levels[index] = spare.pop_front()
+		else:
+			levels[index] = RESEARCH_LEVELS[index % RESEARCH_LEVELS.size()]
 
 
 # JavaScript 对 UTF-16 单元做 32 位乘法，再按有符号整数取绝对值。
