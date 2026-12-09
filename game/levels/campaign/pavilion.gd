@@ -73,7 +73,9 @@ static func room(mirrored: bool) -> Dictionary:
 		"spawn": Vector2(900.0 if mirrored else -900.0, 225.0),
 		"exit": Vector2(exit_x, -1475.0), "exit_bottom": 25.0,
 		"direction": direction, "zoom": 1500.0, "world_color": Color("#dcdcde"),
-		"fall_mode": &"start", "starting_supply": _mirror_point(Vector2(768, -1850), mirrored),
+		# 正式关不使用训练关右侧出口方块清理线；只回收落出世界的方块。
+		"fall_mode": &"start", "block_cleanup_y": INF, "block_fall_height": 6000.0,
+		"starting_supply": _mirror_point(Vector2(768, -1850), mirrored),
 		"debris_heal": debris_heal, "debris_ammo": debris_ammo, "early_supply": false,
 		"background": [[background_rect, Color(0.0, 0.039, 0.118, 0.04)],
 			[exit_paint, Color("#ccffff")]],
