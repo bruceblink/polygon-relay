@@ -66,8 +66,9 @@ func _check_topologies() -> bool:
 
 func _check_layout(data: Dictionary, variant: int) -> bool:
 	if not _expect(data.rooms.size() == 5 and data.doorways.size() == 4
-		and data.dynamic_blocks.size() == 5 and data.direction == 1.0,
-		"Four door blocks, one entrance block and five independent rooms"):
+		and data.dynamic_blocks.size() == 5 + data.exit_room.dynamic_blocks.size()
+		and data.direction == 1.0,
+		"Four door blocks, one entrance block, exit debris and five independent rooms"):
 		return false
 	var enter: Dictionary = {}
 	var exit: Dictionary = {}
@@ -86,6 +87,10 @@ func _check_layout(data: Dictionary, variant: int) -> bool:
 		and enter.origin.y != exit.origin.y and tall.floors == 2
 		and tall.origin.x == data.tall_column * LAYOUT.COLUMN_WIDTH,
 		"Entry and exit are on different floors and one room spans both levels"):
+		return false
+	if not _expect(data.exit_room.origin == exit.origin and data.exit_room.variant == exit.variant
+		and data.exit == data.exit_room.exit and data.rotors.size() == 4,
+		"Generated layout includes the actual selected exit geometry and four mechanisms"):
 		return false
 	var at: Vector2 = enter.origin
 	var entry: Dictionary = data.entrance

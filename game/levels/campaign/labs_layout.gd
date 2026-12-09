@@ -4,6 +4,7 @@ extends RefCounted
 # 短房间四个，双层房间一个；先生成结构和入口，再逐一交付其他房间。
 # 原版 Labs 不执行 flipHorizontal()，因此这里不接收路线镜像标记。
 const GEOMETRY := preload("res://game/levels/level_geometry.gd")
+const EXIT_ROOM := preload("res://game/levels/campaign/labs_exit_room.gd")
 const ROLES: Array[StringName] = [&"enter", &"exit", &"loot", &"empty"]
 const COLUMN_WIDTH := 2100
 const FLOOR_HEIGHT := 1400
@@ -48,6 +49,7 @@ static func build(tall_column: int, roles: Array[StringName], rng: RandomNumberG
 	var doors: Array[Rect2] = []
 	var rooms: Array[Dictionary] = []
 	var entry: Dictionary = {}
+	var exit_data: Dictionary = {}
 	var slot := 0
 	for column in range(3):
 		var x := float(column * COLUMN_WIDTH)
@@ -68,6 +70,10 @@ static func build(tall_column: int, roles: Array[StringName], rng: RandomNumberG
 				entry = entrance(at, int(spec.variant), rng)
 				terrain.append_array(entry.terrain)
 				blocks.append_array(entry.dynamic_blocks)
+			elif role == &"exit":
+				exit_data = EXIT_ROOM.build(at, int(spec.variant), rng)
+				terrain.append_array(exit_data.terrain)
+				blocks.append_array(exit_data.dynamic_blocks)
 			rooms.append(spec)
 			slot += 1
 	for rect: Rect2 in OUTER_WALLS:
@@ -77,7 +83,9 @@ static func build(tall_column: int, roles: Array[StringName], rng: RandomNumberG
 		"world_color": Color("#d9d9de"), "tall_column": tall_column,
 		"roles": roles.duplicate(), "rooms": rooms, "doorways": doors,
 		"terrain": terrain, "dynamic_blocks": blocks, "entrance": entry,
-		"spawn": entry.spawn,
+		"spawn": entry.spawn, "exit": exit_data.exit, "exit_bottom": exit_data.exit_bottom,
+		"exit_room": exit_data, "terrain_polygons": exit_data.terrain_polygons,
+		"rotors": exit_data.rotors, "background": exit_data.background,
 	}
 
 

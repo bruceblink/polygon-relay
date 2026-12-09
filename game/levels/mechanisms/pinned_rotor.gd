@@ -14,6 +14,7 @@ var _anchor: StaticBody2D
 var _pin: PinJoint2D
 var _size := Vector2.ZERO
 var _drive_force := 0.0
+var _angular_accel := 0.0
 
 
 func setup(rect: Rect2, drive_force: float = 0.0, air_friction: float = 0.001) -> void:
@@ -56,6 +57,18 @@ func setup(rect: Rect2, drive_force: float = 0.0, air_friction: float = 0.001) -
 	body.draw.connect(_draw_body)
 
 
+# Labs spinner 保留各模板的源密度、初始角度和每步角速度。
+# 原版 Matter.js torque / inertia 使用毫秒平方；Godot 使用秒平方。
+# 该单位换算不声称两种求解器的逐步轨迹相同。
+func setup_spec(spec: Dictionary) -> void:
+	setup(spec.rect, float(spec.get("drive_force", 0.0)), float(spec.get("air_friction", 0.001)))
+	body.mass = _size.x * _size.y * float(spec.get("density", DENSITY))
+	body.inertia = body.mass * _size.length_squared() / 12.0
+	body.rotation = float(spec.get("angle", 0.0))
+	body.angular_velocity = float(spec.get("angular_velocity", 0.0)) * TICK_RATE
+	_angular_accel = float(spec.get("angular_accel", 0.0)) * 1000.0 * 1000.0
+
+
 func _ready() -> void:
 	# 两个刚体进入同一物理空间后再建立固定轴约束。
 	_pin.node_a = _pin.get_path_to(_anchor)
@@ -67,6 +80,8 @@ func _ready() -> void:
 func advance() -> void:
 	if not is_zero_approx(_drive_force):
 		body.apply_torque(-_drive_force * body.mass * TORQUE_CONVERSION)
+	if not is_zero_approx(_angular_accel):
+		body.apply_torque(body.inertia * _angular_accel)
 	body.queue_redraw()
 
 
