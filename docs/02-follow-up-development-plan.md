@@ -44,7 +44,7 @@ Aerie 和 Pavilion 的原始草稿保存在本地 Git stash `844870b`。未验�
 | --- | --- | --- | --- |
 | 1 | `aerie` | 已迁入 `game/levels/campaign/aerie.gd` 并注册到正式路线。种子 `15` 非镜像进入后接 Highrise，种子 `329` 镜像进入后接 Satellite。专项测试覆盖布局、端点镜像、真实地图移动、敌人击杀、出界恢复、出口换关和跨关状态。 | 原版逐步镜头、碰撞和完整塔楼行走仍待批次 F 核对。 |
 | 2 | `pavilion` | 已迁入 `game/levels/campaign/pavilion.gd` 并注册到正式路线。种子 `60` 非镜像进入后接 Rooftops，种子 `113` 镜像进入后接 Warehouse。专项覆盖布局、镜像路线、入口移动、出界恢复、出口换关和跨关状态。 | 原版固定输送带、16 个消失平台、固定敌种战斗及方块清理已通过专项回归；完整通关与原版对照仍待完成。 |
-| 3 | `sewers` | 已查原版布局和机关。种子 `62` 非镜像，下关 Satellite。种子 `122` 镜像，下关 Skyscrapers。当前没有该关的实现和专项测试。 | 核对下降管、污水升降按钮、伤害和旋转平台的通行规则，再接入正式路线和正向、镜像测试。 |
+| 3 | `sewers` | 地形、下降管静态碰撞、六个固定轴旋转机关已在 [PR #13](https://github.com/bruceblink/polygon-relay/pull/13) 合并，[CI #48196532612](https://github.com/bruceblink/polygon-relay/actions/runs/48196532612) 44 项通过。种子 `62` 非镜像，下关 Satellite；种子 `122` 镜像，下关 Skyscrapers。尚未注册正式路线。 | 实现并验收污水按钮、液位、能量与生命损伤、浮力；再接入旋转机关、关卡遭遇及两条正式路线。下降管玩家通行与完整通关另验收。 |
 
 | 其余缺口 | 地图 |
 | --- | --- |
