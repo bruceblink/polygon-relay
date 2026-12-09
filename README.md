@@ -26,7 +26,8 @@
 - Pavilion 消失平台已验收合并；[主线 CI #48094151147](https://github.com/bruceblink/polygon-relay/actions/runs/48094151147) 通过全部 43 项回归。
 - Pavilion 正式战斗和方块清理已通过 [CI #48195744570](https://github.com/bruceblink/polygon-relay/actions/runs/48195744570) 的全部 43 项回归，并合并。
 - Sewers 地形及固定轴旋转机关已通过 [CI #48196532612](https://github.com/bruceblink/polygon-relay/actions/runs/48196532612) 的全部 44 项回归并合并；地图尚未注册。
-- 当前优先项：完成 Sewers 污水升降、伤害与浮力，再进行关卡注册与正式路线验收；Aerie 与 Pavilion 完整通关仍待验收。
+- Sewers 污水独立机制已验收合并；[CI #48239804003](https://github.com/bruceblink/polygon-relay/actions/runs/48239804003) 45 项回归通过。
+- 当前优先项：注册 Sewers 正式路线，接入机关生命周期、敌人和补给并验收正向与镜像换关；Aerie 与 Pavilion 完整通关仍待验收。
 
 ### 清单维护规则
 
@@ -76,7 +77,7 @@
 - [x] Pavilion：正式关方块清理边界，保留合法方块和敌人残骸，回收落出世界的方块（同 PR）。
 - [x] Sewers：原版地形、下降管静态碰撞和六个固定轴旋转机关专项（[PR #13](https://github.com/bruceblink/polygon-relay/pull/13)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48196532612)）。
 - [ ] Sewers：下降管实际玩家通行。
-- [ ] Sewers：污水升降按钮、伤害区域及浮力。
+- [x] Sewers：污水升降按钮、伤害区域及浮力专项（[PR #15](https://github.com/bruceblink/polygon-relay/pull/15)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48239804003)）。
 - [ ] Sewers：旋转平台在正式路线内的通行规则。
 - [ ] Warehouse：绳索与配重变体。
 - [ ] Highrise：原版开关控制电梯。
