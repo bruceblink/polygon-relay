@@ -23,7 +23,8 @@
 - 当前阻塞：三个后段分支关均缺失，正式路线不能完整到达结算。
 - 最新 GitHub CI 回归：[CI #48086122780](https://github.com/bruceblink/polygon-relay/actions/runs/48086122780) 对 [PR #1](https://github.com/bruceblink/polygon-relay/pull/1) 执行 42 项测试，全部通过；首关纯输入通关已验收并合并。
 - 最新关卡专项：Aerie 入口布局及 Pavilion 输送带已验收合并，42 项回归通过（[CI #48091946816](https://github.com/bruceblink/polygon-relay/actions/runs/48091946816)）。
-- 当前优先项：Pavilion 消失平台、战斗专项和完整通关；Aerie 完整塔楼通关及原版对照仍待完成，随后接入 Sewers。
+- Pavilion 消失平台已验收合并；[主线 CI #48094151147](https://github.com/bruceblink/polygon-relay/actions/runs/48094151147) 通过全部 43 项回归。
+- 当前优先项：Pavilion 战斗专项与完整通关；Aerie 完整塔楼通关及原版对照仍待完成，随后接入 Sewers。
 
 ### 清单维护规则
 
@@ -68,7 +69,7 @@
 - [x] Aerie：反向入口、入口踏板、中塔横梁、概率方块与镜像布局专项回归（[PR #6](https://github.com/bruceblink/polygon-relay/pull/6)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48089430626)）。
 - [ ] Aerie：完整塔楼行走、碰撞及镜头原版对照。
 - [x] Pavilion：原版固定输送带，正向及镜像角色和刚体运送专项回归（[PR #7](https://github.com/bruceblink/polygon-relay/pull/7)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48091946816)）。
-- [ ] Pavilion：16 个消失平台。
+- [x] Pavilion：16 个消失平台的碰撞、接触收缩、消失、延迟恢复及重叠方块清理（[PR #9](https://github.com/bruceblink/polygon-relay/pull/9)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48093282980)）。
 - [ ] Pavilion：正式地图战斗专项回归。
 - [ ] Sewers：下降管通行规则。
 - [ ] Sewers：污水升降按钮和伤害区域。
@@ -99,7 +100,7 @@
   - [ ] 从出生点正常操作完整通关并进入下一关，核对适用的地图方向与跨关状态。
 - [x] `aerie`：地图接入及已有专项回归。
   - [ ] 从出生点正常操作完整通关并进入下一关，核对适用的地图方向与跨关状态。
-- [x] `pavilion`：地图接入及已有专项回归（移动平台等机制待补齐）。
+- [x] `pavilion`：地图接入、输送带和消失平台专项回归（战斗及完整通关待验收）。
   - [ ] 从出生点正常操作完整通关并进入下一关，核对适用的地图方向与跨关状态。
 - [ ] `sewers`：地图接入及已有专项回归。
   - [ ] 从出生点正常操作完整通关并进入下一关，核对适用的地图方向与跨关状态。
