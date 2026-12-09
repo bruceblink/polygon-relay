@@ -66,7 +66,7 @@ func _check_topologies() -> bool:
 
 func _check_layout(data: Dictionary, variant: int) -> bool:
 	if not _expect(data.rooms.size() == 5 and data.doorways.size() == 4
-		and data.dynamic_blocks.size() == 5 + data.exit_room.dynamic_blocks.size()
+		and data.dynamic_blocks.size() == 5 + data.exit_room.dynamic_blocks.size() + data.empty_room.dynamic_blocks.size()
 		and data.direction == 1.0,
 		"Four door blocks, one entrance block, exit debris and five independent rooms"):
 		return false
@@ -80,6 +80,11 @@ func _check_layout(data: Dictionary, variant: int) -> bool:
 			exit = spec
 		elif spec.role == &"up_down":
 			tall = spec
+		elif spec.role == &"empty":
+			if not _expect(data.empty_room.origin == spec.origin and data.empty_room.variant == spec.variant
+				and data.empty_room.direction == (-1.0 if spec.origin.x == 0.0 else 1.0),
+				"The empty room follows its selected variant and source left-column rule"):
+				return false
 		if not _expect(spec.variant >= 0 and spec.variant < int(LAYOUT.VARIANTS[spec.role]),
 			"All selected room variants are from the source option counts"):
 			return false
