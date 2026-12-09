@@ -33,7 +33,8 @@
 - Labs 出口房间两类模板及三种实际旋转布局已通过 [CI #48244561841](https://github.com/bruceblink/polygon-relay/actions/runs/48244561841) 的全部 49 项回归并合并。
 - Labs 三类空房间模板及专用机关已通过 [CI #48247834033](https://github.com/bruceblink/polygon-relay/actions/runs/48247834033) 的全部 50 项回归并合并。
 - Labs 奖励房间两种布局、科技球悬浮、能量场和单次移除事件已通过 [CI #48248541619](https://github.com/bruceblink/polygon-relay/actions/runs/48248541619) 的全部 51 项回归并合并；真实科技选择和延迟敌群分发仍待验收。
-- 当前优先项：Labs 四类双层机关房及动态地形，其后延迟遭遇与正式路线集成；Aerie、Pavilion、Sewers 从出生点完整通关及原版逐步对照仍待验收。
+- Labs 四类双层机关房的五种布局、动态碰撞、一次性触发及输送带已通过 [CI #48263628745](https://github.com/bruceblink/polygon-relay/actions/runs/48263628745) 的全部 52 项回归并合并。
+- 当前优先项：Labs 成对传送门、延迟遭遇及正式路线集成；Aerie、Pavilion、Sewers 从出生点完整通关及原版逐步对照仍待验收。
 
 ### 清单维护规则
 
@@ -92,7 +93,9 @@
 - [x] Labs：脉冲炮、六发临时方块炮及实体弹匣炮三类空房间模板、六种局部布局与机关专项（[PR #25](https://github.com/bruceblink/polygon-relay/pull/25)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48247834033)）。
 - [x] Labs：上层和下层奖励房间、悬浮科技球、能量场及奖励实体移除后的单次事件（[PR #27](https://github.com/bruceblink/polygon-relay/pull/27)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48248541619)）。
 - [ ] Labs：科技球真实拾取及选择界面（批次 D），奖励移除后的实际敌群分发。
-- [ ] Labs：四类双层机关房、动态地形和延迟遭遇。
+- [x] Labs：四类双层机关房、五种布局、一次性压力按钮、动态碰撞、输送带及补给专项（[PR #29](https://github.com/bruceblink/polygon-relay/pull/29)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48263628745)）。
+- [ ] Labs：输送带机关房的两组成对传送门及传送规则。
+- [ ] Labs：双层机关房延迟敌群、首领、跳跃敌种和跳跃弹体分发。
 - [ ] Labs：完整房间组合与正式路线生命周期接入。
 - [ ] Warehouse：绳索与配重变体。
 - [ ] Highrise：原版开关控制电梯。
