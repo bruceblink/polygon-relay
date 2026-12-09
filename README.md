@@ -17,7 +17,7 @@
 - [x] 收尾路线仅使用已注册地图；512 个固定种子与路线生命周期通过 [PR #35 CI](https://github.com/bruceblink/polygon-relay/actions/runs/48272745917)。
 - [x] 终局首领门禁、单次胜利结算及返回标题通过同一 CI。
 - [x] 收尾功能 PR #35 的 55 项回归全部通过并已合并（主线提交 [bd681c7189ec3161f185ffd62abd5ccc0c2f2b6c](https://github.com/bruceblink/polygon-relay/commit/bd681c7189ec3161f185ffd62abd5ccc0c2f2b6c)）。
-- [ ] 三平台导出、对应源码包与校验和构建验收。
+- [x] 三平台导出、对应源码包与 SHA256 校验全部通过 [PR #36 Release build](https://github.com/bruceblink/polygon-relay/actions/runs/48273260086)，构建包已生成并保存在私有 CI Artifact；同一 PR 的 55 项回归通过并已合并。
 - [ ] 完整正常输入实机通关（不能以直接切关的生命周期测试替代）。
 - [ ] 研究版来源与第三方许可证核查、归档完成。
 
