@@ -21,7 +21,9 @@ var _shields_boosted := false
 
 
 # 根据当前难度实例化已实现的敌种，并连接受击、掉落和清理逻辑。
-func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shields_boosted := false, direction := 1.0) -> void:
+func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shields_boosted := false, direction := 1.0) -> Array[Dictionary]:
+	# 现有地图仍可忽略返回值；程序化延迟遭遇必须记录尚未实现的候选实体。
+	var unsupported: Array[Dictionary] = []
 	var damage_done := DIFFICULTY.damage_done(_difficulty_options)
 	var faster := &"isFasterMobs" in _difficulty_options
 	var accel_scale := 1.1 if _difficulty_mode == 1.0 else minf(6.0, pow(1.024, _levels_cleared * _difficulty_mode))
@@ -76,6 +78,7 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 				_spawn_boss_rewards(entry.at, &"isSecondBoss" in _difficulty_options)
 				continue
 			_:
+				unsupported.append(entry.duplicate(true))
 				continue
 		if enemy is REVOLUTION_BOSS:
 			enemy.setup_boss(entry.at, _player, _levels_cleared * _difficulty_mode)
@@ -109,6 +112,7 @@ func spawn_campaign_enemies(roster: Array[Dictionary], simulation_tick: int, shi
 				_spawn_orbital_ring(enemy, enemy.radius + 40.0 + 10.0 * ring, damage_done, faster)
 		elif (enemy is SHOOTER or enemy is HOPPER) and randf() < shield_chance:
 			_attach_campaign_shield(enemy, damage_done, shields_boosted)
+	return unsupported
 
 
 func _attach_campaign_shield(enemy: STARTER, damage_done: float, boosted: bool, reinforced := false) -> void:
