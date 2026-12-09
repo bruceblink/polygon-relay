@@ -80,6 +80,9 @@ func _check_layout(data: Dictionary, variant: int) -> bool:
 			exit = spec
 		elif spec.role == &"up_down":
 			tall = spec
+			if not _expect(data.tall_room.origin == spec.origin and data.tall_room.variant == spec.variant,
+				"The tall room uses the selected source variant and procedural offset"):
+				return false
 		elif spec.role == &"loot":
 			if not _expect(data.loot_room.origin == spec.origin and data.loot_room.reward_at.x == spec.origin.x + 998.0,
 				"The chosen reward chamber and pickup follow the procedural room offset"):
