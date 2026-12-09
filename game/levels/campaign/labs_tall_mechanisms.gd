@@ -5,12 +5,15 @@ const ROOM := preload("res://game/levels/field_training.gd")
 const BLOCK := preload("res://game/levels/objects/field_block.gd")
 const ORB := preload("res://game/levels/objects/heal_orb.gd")
 const BELTS := preload("res://game/levels/campaign/corridor_mechanisms.gd")
+const PORTAL := preload("res://game/levels/mechanisms/horizontal_portal_pair.gd")
 const BUTTON_TOP := -8.588235
 
 signal encounter_ready(spec: Dictionary)
+signal player_translated(delta: Vector2)
 
 var activated := false
 var conveyors: BELTS
+var portals: Array[PORTAL] = []
 var _terrain: StaticBody2D
 var _spec: Dictionary
 var _button_strip := Rect2()
@@ -49,9 +52,12 @@ func advance(player: PLAYER, room: ROOM, tick: int) -> void:
 					pressing.position.x = _button_center.x
 				pressing.launch(Vector2.ZERO)
 			_activate(room)
-	elif conveyors != null:
-		conveyors.move_riders(player,room,tick)
-		conveyors.queue_redraw()
+	else:
+		for portal in portals:
+			portal.advance(player,room)
+		if conveyors != null:
+			conveyors.move_riders(player,room,tick)
+			conveyors.queue_redraw()
 
 
 func _activate(room: ROOM) -> void:
@@ -74,6 +80,12 @@ func _activate(room: ROOM) -> void:
 		conveyors = BELTS.new()
 		conveyors.setup(_terrain,{"belts": _spec.belts})
 		add_child(conveyors)
+	for spec: Dictionary in _spec.portals:
+		var portal := PORTAL.new()
+		portal.setup(spec)
+		portal.player_translated.connect(func(delta: Vector2) -> void: player_translated.emit(delta))
+		add_child(portal)
+		portals.append(portal)
 	for rect: Rect2 in _spec.blocks:
 		room._spawn_block(rect.get_center(),room._block_rectangle(rect.size))
 	for at: Vector2 in _spec.ammo:
