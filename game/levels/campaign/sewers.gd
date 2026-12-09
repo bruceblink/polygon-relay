@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Sewers 几何和机关数据。对照 n-gon f6f42e8 的 js/level.js sewers()。
-# 本批仅准备地形与固定轴机关，污水与正式路线接入在后续独立验收。
+# 地形、旋转机关与污水数据共用同一镜像方向。
 const GEOMETRY := preload("res://game/levels/level_geometry.gd")
 const TERRAIN := [
 	Rect2(-50, -10, 100, 20), Rect2(-500, -600, 200, 800),
@@ -68,6 +68,20 @@ static func room(mirrored: bool) -> Dictionary:
 	var blocks: Array[Rect2] = []
 	for rect: Rect2 in DYNAMIC_BLOCKS:
 		blocks.append(_mirror_rect(rect, mirrored))
+	# 原版两段碎屑区域分别抽样 9 次、7 次。暂使用既有治疗/弹药补给池，
+	# 其他原版科技与掉落类型由批次 D 补齐。
+	var debris_heal: Array[Vector2] = []
+	var debris_ammo: Array[Vector2] = []
+	for region: Vector4 in [Vector4(4575, 2550, 1600, 9), Vector4(7000, 2550, 2000, 7)]:
+		for _index in range(int(region.w)):
+			if randf() < 0.15:
+				var at := Vector2((region.x + randf() * region.z) * direction, region.y)
+				(debris_heal if randf() < 0.5 else debris_ammo).append(at)
+			else:
+				var size := randf_range(18.0, 43.0)
+				var rect := Rect2(region.x + randf() * region.z, region.y,
+					size * randf_range(0.6, 1.6), size * randf_range(0.6, 1.6))
+				blocks.append(_mirror_rect(rect, mirrored))
 	var rotors: Array[Dictionary] = []
 	# 原版镜像主动转子有 50 个单位的中心偏差，保留源坐标而非强行对称。
 	rotors.append({"rect": Rect2(-5600, 2390, 850, 50) if mirrored else Rect2(4700, 2390, 850, 50),
@@ -79,10 +93,14 @@ static func room(mirrored: bool) -> Dictionary:
 		"dynamic_blocks": blocks, "rotors": rotors,
 		"spawn": Vector2(0, -50), "exit": Vector2(-9800 if mirrored else 9700, 2570),
 		"exit_bottom": 20.0, "direction": direction, "zoom": 1800.0,
-		"world_color": Color.from_hsv(138.0 / 360.0, 0.06, 0.756),
+		"world_color": Color("#bbbfbc"),
 		"terrain_color": Color("#3d4240"), "fall_mode": &"campaign_default",
 		"block_cleanup_y": INF, "block_fall_height": 6000.0,
 		"starting_supply": Vector2(6350.0 * direction, 2600),
+		"debris_heal": debris_heal, "debris_ammo": debris_ammo, "early_supply": true,
+		"background": [[_mirror_rect(Rect2(9100, 2200, 800, 400), mirrored), Color("#b9cbc9")],
+			[_mirror_rect(Rect2(6250, 2025, 700, 650), mirrored), Color(0, 0, 0, 0.03)],
+			[_mirror_rect(Rect2(8000, 2025, 600, 575), mirrored), Color(0, 0, 0, 0.03)]],
 		"mob_spots": MOB_SPOTS, "boss_area": Rect2(6000, 2300, 0, 0),
 		"second_boss": Vector2(7725, 2275),
 		"sewage": _mirror_rect(Rect2(4550, 2750, 4550, 150), mirrored),

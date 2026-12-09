@@ -2,6 +2,7 @@ extends Node2D
 
 # 固定轴旋转机关。对应原版 level.pinRotor()，轴心固定，刚体可转动。
 # 机关不是可搬运方块，不加入 field_room._blocks，也不造成方块撞击伤害。
+const PLAYER := preload("res://game/player/player.gd")
 const DENSITY := 0.001
 const TICK_RATE := 60.0
 const TORQUE_CONVERSION := 100.0 * 1000.0 * 1000.0
@@ -67,6 +68,23 @@ func advance() -> void:
 	if not is_zero_approx(_drive_force):
 		body.apply_torque(-_drive_force * body.mass * TORQUE_CONVERSION)
 	body.queue_redraw()
+
+
+# 原版玩家是有质量的 Matter 刚体；Godot CharacterBody 的移动求解不会
+# 等价施加持续重力载荷。将实际滑动碰撞的法向载荷传递至接触点。
+# 仅处理本机关的真实接触；不直接修改转角、玩家坐标或旋转方向。
+func apply_player_load(player: PLAYER, input_direction: float) -> void:
+	var drive := Vector2(input_direction * PLAYER.ACCELERATION, PLAYER.GRAVITY)
+	var force := drive * PLAYER.TICK_RATE ** 2 * (5.0 + player.carried_mass * 0.35)
+	for index in player.get_slide_collision_count():
+		var collision := player.get_slide_collision(index)
+		if collision.get_collider() != body:
+			continue
+		var normal := collision.get_normal()
+		var load := maxf(0.0, -force.dot(normal))
+		if load > 0.0:
+			body.apply_force(-normal * load, collision.get_position() - body.global_position)
+		break
 
 
 func world_polygon() -> PackedVector2Array:

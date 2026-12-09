@@ -28,7 +28,9 @@ func _check_layout() -> bool:
 	seed(710)
 	var mirrored := MAP.room(true)
 	if not _expect(forward.terrain.size() == 31 and forward.terrain_polygons.size() == 2
-		and forward.dynamic_blocks.size() == 9 and forward.rotors.size() == 6
+		and forward.dynamic_blocks.size() + forward.debris_heal.size() + forward.debris_ammo.size() == 25
+		and mirrored.dynamic_blocks.size() == forward.dynamic_blocks.size()
+		and forward.rotors.size() == 6
 		and forward.mob_spots.size() == 22 and mirrored.rotors.size() == 6,
 		"Sewers retains the source static geometry, obstacles and six rotor specifications"):
 		return false
@@ -43,6 +45,18 @@ func _check_layout() -> bool:
 		if not _expect(mirrored.terrain[i] == Rect2(-source.end.x, source.position.y, source.size.x, source.size.y),
 			"Every static rectangle uses the matching reflected collision"):
 			return false
+	for i in forward.dynamic_blocks.size():
+		var source: Rect2 = forward.dynamic_blocks[i]
+		if not _expect(mirrored.dynamic_blocks[i] == Rect2(-source.end.x, source.position.y, source.size.x, source.size.y),
+			"Fixed and sampled debris blocks mirror with the same seed"):
+			return false
+	for kind in ["debris_heal", "debris_ammo"]:
+		if not _expect(mirrored[kind].size() == forward[kind].size(), "Debris supply counts reflect"):
+			return false
+		for i in forward[kind].size():
+			var at: Vector2 = forward[kind][i]
+			if not _expect(mirrored[kind][i] == Vector2(-at.x, at.y), "Debris supply coordinates reflect"):
+				return false
 	for i in forward.terrain_polygons.size():
 		var source: PackedVector2Array = forward.terrain_polygons[i]
 		var reflected: PackedVector2Array = mirrored.terrain_polygons[i]

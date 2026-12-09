@@ -7,6 +7,9 @@ const ROOFTOPS := preload("res://game/levels/campaign/rooftops.gd")
 const OFFICE := preload("res://game/levels/campaign/office.gd")
 const AERIE := preload("res://game/levels/campaign/aerie.gd")
 const PAVILION := preload("res://game/levels/campaign/pavilion.gd")
+const SEWERS := preload("res://game/levels/campaign/sewers.gd")
+const SEWAGE := preload("res://game/levels/campaign/sewers_sewage.gd")
+const PINNED_ROTOR := preload("res://game/levels/mechanisms/pinned_rotor.gd")
 const WAREHOUSE := preload("res://game/levels/campaign/warehouse.gd")
 const HIGHRISE := preload("res://game/levels/campaign/highrise.gd")
 const SUBSTRUCTURE := preload("res://game/levels/campaign/substructure.gd")
@@ -30,6 +33,8 @@ var _campaign_enemies := CAMPAIGN_ENEMIES.new()
 var _corridor_mechanisms: CORRIDOR_MECHANISMS
 var _campaign_elevators: Array[CAMPAIGN_ELEVATOR] = []
 var _vanish_platforms: Array[VANISH_PLATFORM] = []
+var _pinned_rotors: Array[PINNED_ROTOR] = []
+var _sewage: SEWAGE
 var _substructure_lasers: SUBSTRUCTURE_LASERS
 var _simulation_tick := 600
 var _jump_queued := false
@@ -173,6 +178,8 @@ func _advance_campaign() -> void:
 			room = AERIE.room(randf() < 0.25, _run_route.prefers_mirrored_levels)
 		&"pavilion":
 			room = PAVILION.room(_run_route.prefers_mirrored_levels)
+		&"sewers":
+			room = SEWERS.room(_run_route.prefers_mirrored_levels)
 		&"warehouse":
 			room = WAREHOUSE.room(_run_route.prefers_mirrored_levels)
 		&"highrise":
@@ -345,6 +352,16 @@ func _set_up_room(index: int, room: Dictionary, advancing: bool, initial: bool =
 		var polygon := CollisionPolygon2D.new()
 		polygon.polygon = points
 		_terrain.add_child(polygon)
+	# 关卡局部机关随地形销毁；污水按钮的碰撞在战斗空间初始化前安装。
+	for spec: Dictionary in _room.get("rotors", []):
+		var rotor := PINNED_ROTOR.new()
+		rotor.setup(spec.rect, spec.drive_force, spec.air_friction)
+		_terrain.add_child(rotor)
+		_pinned_rotors.append(rotor)
+	if _room.has("sewage"):
+		_sewage = SEWAGE.new()
+		_sewage.setup(_terrain, _room)
+		_terrain.add_child(_sewage)
 	for entry: Array in _room.get("boosts", []):
 		var pad := BOOST_PAD.new()
 		pad.setup(_terrain, entry[0], entry[1], entry[2])
@@ -428,6 +445,8 @@ func _close_terrain() -> void:
 	_campaign_elevators.clear()
 	# 平台是本关地形的子节点，随旧关卡一并释放。
 	_vanish_platforms.clear()
+	_pinned_rotors.clear()
+	_sewage = null
 	for pad: BOOST_PAD in _boost_pads:
 		remove_child(pad)
 		pad.queue_free()
@@ -467,13 +486,18 @@ func _physics_process(delta: float) -> void:
 	_simulation_tick += 1
 	for elevator in _campaign_elevators:
 		elevator.advance(delta)
+	for rotor in _pinned_rotors:
+		rotor.advance()
 	var right := Input.is_action_pressed(&"walk_right")
+	var left := Input.is_action_pressed(&"walk_left")
 	var down := Input.is_action_pressed(&"crouch")
 	var falling_speed := _player.motion.y
-	_player.advance(Input.is_action_pressed(&"walk_left"), right,
+	_player.advance(left, right,
 		down, Input.is_action_pressed(&"jump"),
 		_jump_queued or Input.is_action_just_pressed(&"jump"))
 	_jump_queued = false
+	for rotor in _pinned_rotors:
+		rotor.apply_player_load(_player, float(int(right) - int(left)))
 	if _corridor_mechanisms != null:
 		_corridor_mechanisms.move_riders(_player, _field_training, _simulation_tick)
 	for pad: BOOST_PAD in _boost_pads:
@@ -493,12 +517,14 @@ func _physics_process(delta: float) -> void:
 			var fire_pressed := Input.is_action_pressed(&"fire_gun") or _fire_queued
 			_fire_queued = false
 			# 波动枪使用地图轮廓而非射线，补入仍存在的动态平台轮廓。
-			if not _vanish_platforms.is_empty() and _field_training.weapons != null:
+			if (not _vanish_platforms.is_empty() or not _pinned_rotors.is_empty()) and _field_training.weapons != null:
 				if _field_training.weapons.gun == &"wave" or not _field_training.weapons.waves.is_empty():
 					var wave_terrain := _field_training._terrain_polygons(_terrain)
 					for platform in _vanish_platforms:
 						if platform.is_present:
 							wave_terrain.append(platform.world_polygon())
+					for rotor in _pinned_rotors:
+						wave_terrain.append(rotor.world_polygon())
 					_field_training.weapons.wave_terrain = wave_terrain
 			_field_training.advance(_player, field_pressed, fire_pressed, _simulation_tick)
 			for platform in _vanish_platforms:
@@ -507,6 +533,8 @@ func _physics_process(delta: float) -> void:
 				_corridor_mechanisms.clear_blocks(_player, _field_training)
 			if _substructure_lasers != null:
 				_substructure_lasers.advance(_simulation_tick)
+			if _sewage != null:
+				_sewage.advance(_player, _field_training, _simulation_tick)
 			if _run_route != null and _field_training.player_health < 0.0:
 				_field_training.player_health = 0.0
 				_campaign_notice.hide()

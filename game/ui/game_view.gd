@@ -238,12 +238,13 @@ func _draw() -> void:
 		draw_rect(_room.get("right_wall", TUTORIAL.RIGHT_WALL), TERRAIN_COLOR)
 		if not _room.get("open_exit_roof", false):
 			draw_rect(TUTORIAL.EXIT_ROOF, TERRAIN_COLOR)
+	var terrain_color: Color = _room.get("terrain_color", TERRAIN_COLOR)
 	for rect: Rect2 in _room.terrain:
-		draw_rect(rect, TERRAIN_COLOR)
+		draw_rect(rect, terrain_color)
 	for points: PackedVector2Array in _room.get("terrain_polygons", []):
-		draw_colored_polygon(points, TERRAIN_COLOR)
+		draw_colored_polygon(points, terrain_color)
 	if _room.has("base"):
-		draw_colored_polygon(PackedVector2Array(_room.base), TERRAIN_COLOR)
+		draw_colored_polygon(PackedVector2Array(_room.base), terrain_color)
 	if _run_route != null:
 		return
 	var world_hint: String
