@@ -1,7 +1,7 @@
 extends Node2D
 
 # 原版 labs 入口：toggle.isOn 时，cycle % 120 > 60 开启横向两束，
-# 否则开启竖向两束。关闭开关时无射线、无伤害。物理开关另行交付。
+# 否则开启竖向两束。关闭开关时无射线、无伤害。由入口机关聚合器传入物理开关状态。
 const FIELD := preload("res://game/player/field_manipulator.gd")
 const RAY_MASK := FIELD.TERRAIN_LAYER | FIELD.PLAYER_LAYER | FIELD.BLOCK_LAYER | FIELD.THROWN_LAYER
 const BASE_DAMAGE := 0.12
