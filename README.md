@@ -6,7 +6,7 @@
 
 用 Godot 4.7.2 打开根目录的 `project.godot`，按 F5 启动项目。在标题页点击 **training**，可以从十五个训练关中选择一关。选关列表会随窗口大小调整列数，超出可见范围时显示滚动条和提示。按 Enter 可从 Walk 开始。
 
-点击 **start** 或中央封面可以进入正式首关 `initial`。往右走到竖井下方，使用力场拾取开局补给。武器球会打开两张选枪卡，研究球提供重抽次数。正式路线已接入 10 张常规关和 4 张专用关。缺失的随机地图会显示 `Level unavailable` 并保留当前关，三个后段分支尚未接入，因此当前版本不能完整通关。
+点击 **start** 或中央封面可以进入正式首关 `initial`。往右走到竖井下方，使用力场拾取开局补给。武器球会打开两张选枪卡，研究球提供重抽次数。正式路线已接入 11 张常规关和 4 张专用关。缺失的随机地图会显示 `Level unavailable` 并保留当前关，三个后段分支尚未接入，因此当前版本不能完整通关。
 
 游戏默认以 1920 × 1080（1080p）窗口启动。独立窗口验收使用 `godot --path . --windowed`。
 
@@ -16,7 +16,7 @@
 
 - 最近一次游戏基线核对：2026 年 12 月 8 日，游戏提交 [9548a10](https://github.com/bruceblink/polygon-relay/commit/9548a101650115bbc9afdbf89d14b35c3082fe82)，进度记录提交 [9dffad23](https://github.com/bruceblink/polygon-relay/commit/9dffad23bd616bc72d3910fd962f98e5acc64c0e)。
 - 训练关：15/15 已接入。
-- 正式地图：14/29 已接入（常规关 10/22，专用关 4/7；专用关中含 0/3 后段分支）。
+- 正式地图：15/29 已接入（常规关 11/22，专用关 4/7；专用关中含 0/3 后段分支）。
 - 正式武器：6/12 已进入选枪池。
 - 正式敌人：7 类普通敌人和 4 类首领已接入现有战斗系统，仍有原版差异。
 - 历史回归：游戏提交 `9548a10` 在 Godot 4.7.2 下通过导入、无界面启动和 41 个固定 60 步每秒的回归脚本。此记录不代表本次重新运行或所有功能均达到原版一致性。
@@ -25,9 +25,10 @@
 - 最新关卡专项：Aerie 入口布局及 Pavilion 输送带已验收合并，42 项回归通过（[CI #48091946816](https://github.com/bruceblink/polygon-relay/actions/runs/48091946816)）。
 - Pavilion 消失平台已验收合并；[主线 CI #48094151147](https://github.com/bruceblink/polygon-relay/actions/runs/48094151147) 通过全部 43 项回归。
 - Pavilion 正式战斗和方块清理已通过 [CI #48195744570](https://github.com/bruceblink/polygon-relay/actions/runs/48195744570) 的全部 43 项回归，并合并。
-- Sewers 地形及固定轴旋转机关已通过 [CI #48196532612](https://github.com/bruceblink/polygon-relay/actions/runs/48196532612) 的全部 44 项回归并合并；地图尚未注册。
+- Sewers 地形及固定轴旋转机关已通过 [CI #48196532612](https://github.com/bruceblink/polygon-relay/actions/runs/48196532612) 的全部 44 项回归并合并。
 - Sewers 污水独立机制已验收合并；[CI #48239804003](https://github.com/bruceblink/polygon-relay/actions/runs/48239804003) 45 项回归通过。
-- 当前优先项：注册 Sewers 正式路线，接入机关生命周期、敌人和补给并验收正向与镜像换关；Aerie 与 Pavilion 完整通关仍待验收。
+- Sewers 正式关已接入，正向和镜像的管道通行、污水、机关生命周期及换关通过 [CI #48240472716](https://github.com/bruceblink/polygon-relay/actions/runs/48240472716) 的全部 46 项回归。
+- 当前优先项：Labs 关卡开发；Aerie、Pavilion、Sewers 从出生点完整通关及原版逐步对照仍待验收。
 
 ### 清单维护规则
 
@@ -76,14 +77,14 @@
 - [x] Pavilion：正式地图战斗专项回归（[PR #11](https://github.com/bruceblink/polygon-relay/pull/11)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48195744570)）。
 - [x] Pavilion：正式关方块清理边界，保留合法方块和敌人残骸，回收落出世界的方块（同 PR）。
 - [x] Sewers：原版地形、下降管静态碰撞和六个固定轴旋转机关专项（[PR #13](https://github.com/bruceblink/polygon-relay/pull/13)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48196532612)）。
-- [ ] Sewers：下降管实际玩家通行。
+- [x] Sewers：从固定管道入口观察点使用实际方向输入下降，通过真实旋转体碰撞（[PR #17](https://github.com/bruceblink/polygon-relay/pull/17)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48240472716)）。
 - [x] Sewers：污水升降按钮、伤害区域及浮力专项（[PR #15](https://github.com/bruceblink/polygon-relay/pull/15)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48239804003)）。
-- [ ] Sewers：旋转平台在正式路线内的通行规则。
+- [x] Sewers：正式路线内旋转机关、玩家接触载荷传递、暂停恢复及换关销毁专项（同 PR）。
 - [ ] Warehouse：绳索与配重变体。
 - [ ] Highrise：原版开关控制电梯。
 - [ ] Rooftops：原版反向入口与碎屑抽样对照。
 
-#### 常规关（10/22 已接入）
+#### 常规关（11/22 已接入）
 
 以下父项追踪地图接入及既有专项回归；子项追踪完整通关。由于现有专项包含关内固定测试点，缺乏可核验的完整通关记录时，子项不勾选。
 
@@ -107,7 +108,7 @@
   - [ ] 从出生点正常操作完整通关并进入下一关，核对适用的地图方向与跨关状态。
 - [x] `pavilion`：地图接入、输送带、消失平台和战斗专项回归（完整通关待验收）。
   - [ ] 从出生点正常操作完整通关并进入下一关，核对适用的地图方向与跨关状态。
-- [ ] `sewers`：地图接入及已有专项回归。
+- [x] `sewers`：地图接入、污水、下降管和两种方向换关专项回归（完整通关待验收）。
   - [ ] 从出生点正常操作完整通关并进入下一关，核对适用的地图方向与跨关状态。
 - [ ] `labs`：地图接入及已有专项回归。
   - [ ] 从出生点正常操作完整通关并进入下一关，核对适用的地图方向与跨关状态。
