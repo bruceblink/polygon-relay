@@ -236,14 +236,17 @@ func _check_fall_recovery() -> bool:
 		"Falling below Pavilion restores the entrance height")
 
 
-# 真实正式遭遇的战斗回归。选择关卡已生成的普通敌人，在开阔下层设置
-# 固定射击观察点；仅冻结该目标的移动，不修改其生命、受伤倍率或碰撞。
-# 该用例不是出生点完整通关或原版敌人 AI 验收。
+# 正式地图战斗回归。随机遭遇生成由 _check_loaded_room 独立核验。
+# 两个镜像方向均通过真实分发器生成固定 Starter 测试向量，不依赖抽中的敌种
+# 是否已经实现、带盾或会自爆。冻结移动只是隔离碰撞夹具，不修改生命或伤害。
+# 固定关内测试点不作为完整通关或原版 AI 验收证据。
 func _check_combat(mirrored: bool) -> bool:
 	var field := _game._field_training
 	var player := _game._player
 	var direction := -1.0 if mirrored else 1.0
-	# 在刚进入的真实正式关验证战斗，避免输送带、落坑和首领长时运行影响夹具。
+	if not _expect(_game._room.encounter.size() > 0 and field.enemies.size() > 0,
+		"The seeded campaign creates its ordinary encounter independently of the combat fixture"):
+		return false
 	player.respawn(Vector2(1850.0 * direction, 195.0))
 	_game._camera.position = player.look_origin()
 	_game._camera.force_update_scroll()
@@ -253,23 +256,21 @@ func _check_combat(mirrored: bool) -> bool:
 			break
 	if not _expect(player.grounded, "The combat fixture settles on the actual Pavilion floor"):
 		return false
-	var enemy: STARTER
-	for candidate: STARTER in field.enemies:
-		if not candidate.is_boss and not candidate.is_shield and not candidate.shielded \
-			and not candidate.phase_invulnerable and candidate.leaves_remnant and candidate.health >= 0.01:
-			enemy = candidate
-			break
-	if not _expect(enemy != null, "The seeded Pavilion encounter contains a live ordinary enemy with a remnant"):
+	var target_position := player.look_origin() + Vector2(160.0 * direction, 0.0)
+	var count_before := field.enemies.size()
+	# 使用正式敌人分发器，真实创建碰撞体、质量与伤害规则；不替换原随机遭遇。
+	field.spawn_campaign_enemies([{"kind": &"starter", "at": target_position, "radius": 30.0}],
+		_game._simulation_tick, false, direction)
+	if not _expect(field.enemies.size() == count_before + 1,
+		"The production dispatcher creates one deterministic Starter fixture"):
 		return false
-	# 显式同步冻结刚体的夹具变换；仅设置场景节点坐标可能尚未更新物理空间。
-	# 不修改形状、碰撞层、生命值或伤害倍率。
+	var enemy: STARTER = field.enemies[-1]
+	if not _expect(enemy._campaign_combat and not enemy.is_boss and not enemy.is_shield
+		and not enemy.shielded and enemy.leaves_remnant and enemy.health == 1.0 and enemy.radius == 30.0,
+		"The fixture has the genuine campaign damage and remnant rules"):
+		return false
 	enemy.freeze_mode = RigidBody2D.FREEZE_MODE_KINEMATIC
 	enemy.freeze = true
-	await physics_frame
-	var target_position := player.look_origin() + Vector2(maxf(160.0, enemy.radius + 100.0) * direction, 0.0)
-	enemy.global_position = target_position
-	enemy.linear_velocity = Vector2.ZERO
-	enemy.angular_velocity = 0.0
 	enemy.force_update_transform()
 	PhysicsServer2D.body_set_state(enemy.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, enemy.global_transform)
 	await physics_frame
