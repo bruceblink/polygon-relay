@@ -1,15 +1,22 @@
 # 02 后续开发计划
 
-> **历史归档：原版复刻范围已终止。** 本文不再作为执行计划。未完成的复刻事项保持历史原状，收尾任务以 [03-research-closeout.md](03-research-closeout.md) 为唯一入口。
+> **现行执行计划：继续原版对齐。** 2026 年 12 月 9 日明确本项目仅用于学习、研究与交流，维持 GPLv3。此前阶段性可玩版本记录不再约束复刻范围，参见 [03-research-closeout.md](03-research-closeout.md)。
 
 ## 当前版本
 
-本文记录第一阶段余下的执行顺序和验收条件。进度核对日期为 2026 年 12 月 8 日，核对的游戏提交是 `9548a10`。第一阶段仍在进行。完成原版对照和实机验收后，才冻结复刻基准。 [第一阶段范围与历史验收记录](01-godot-reimplementation.md)
+本文记录第一阶段余下的执行顺序和验收条件。2026 年 12 月 8 日的历史核对游戏提交为 `9548a10`；2026 年 12 月 9 日恢复持续原版对齐，阶段性可玩版本已通过 [55 项回归](https://github.com/bruceblink/polygon-relay/actions/runs/48273260008) 和 [三平台导出](https://github.com/bruceblink/polygon-relay/actions/runs/48273260086)。本次恢复计划的基准为 `b6528f56662f78cb768ae412b834d5e1e98aa094`。第一阶段仍在进行，完成原版对照和实机验收后才冻结复刻基准。 [第一阶段范围与历史验收记录](01-godot-reimplementation.md)
+
+## 恢复开发顺序
+
+1. 继续 Labs 特殊跳跃敌种、跳跃弹体及 hopMotherBoss 专项，再完成 Labs 房间组合、正式路线注册和换关生命周期。新注册地图须同步更新阶段性可用地图池及回归，不能仅完成关卡脚本而不接入正式路线。
+2. 按批次 A 补齐常规关、三个原版后段分支及已有地图差异。现阶段的 `restrict_to_research_levels()` 是可玩性过渡保护，原版路线构造与历史测试仍保留；所有原版目的地具备加载与回归证据后，恢复原版默认路线及分支，不把临时替换当成最终一致性。
+3. 按批次 B 对齐终局首领、胜利条件、剧情、存档与结算。保留防止越界、重复结算和状态泄漏的安全保障，阶段性首领锁与结算时序以原版验收结果为准进行修正。
+4. 继续批次 C 至 F 的敌人、武器、力场、科技、工具、界面和完整实机对照。每个独立功能提交 PR，代码 CI 全部通过后合并并更新 README。
 
 ## 名称和范围
 
 - **训练关**指 `walk` 至 `stack` 的十五个教学场景。训练关用于核验输入、力场、武器和基础战斗。
-- **正式路线**从 `initial` 开始，抽取九张常规关。在第六张常规关之后插入 `reactor`，在第九张之后抽取一张后段分支关，最后进入 `subway` 和 `final`。
+- **原版正式路线（对齐目标）**从 `initial` 开始，抽取九张常规关。在第六张常规关之后插入 `reactor`，在第九张之后抽取一张后段分支关，最后进入 `subway` 和 `final`。阶段性可玩路线对缺失目的地使用现有地图替换，属于待消除差异。
 - **已接入地图**指主程序可以加载的地图。**单关完整通关**指从该关出生点开始，用正常操作到达出口并进入下一关。固定关内测试点可核验单项规则，验收记录应注明起点。
 - **原版**指 n-gon 的固定提交 `f6f42e8`。Godot 版的 `reactor`、`subway` 和 `final` 采用原创布局。这三关的规则和地图差异须在冻结前核对并记录。
 
@@ -31,7 +38,7 @@
 
 ### 批次 A · 正式路线与关卡
 
-常规关已接入 `skyscrapers`、`corridor`、`satellite`、`office`、`warehouse`、`highrise`、`substructure`、`rooftops`、`aerie`、`pavilion` 和 `sewers`。专用关已接入 `initial`、`reactor`、`subway`、`final`。路线抽到缺失地图时会显示 `Level unavailable`，保留当前关。当前三条后段分支都缺失，因此正式路线无法到达 `subway`。 [路线生成](../game/campaign/run_route.gd) · [关卡入口](../game/main.gd)
+常规关已接入 `skyscrapers`、`corridor`、`satellite`、`office`、`warehouse`、`highrise`、`substructure`、`rooftops`、`aerie`、`pavilion` 和 `sewers`。专用关已接入 `initial`、`reactor`、`subway`、`final`。此前路线抽到缺失地图时会显示 `Level unavailable`，保留当前关。当前三条原版后段分支仍缺失；阶段性可玩路线以已注册地图替换缺失目的地，可以在生命周期测试中到达 `subway` 与 `final`。完整正常输入通关与原版分支一致性仍待验收。 [路线生成](../game/campaign/run_route.gd) · [关卡入口](../game/main.gd)
 
 #### 从哪里继续
 
