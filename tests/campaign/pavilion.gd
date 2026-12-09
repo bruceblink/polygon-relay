@@ -27,6 +27,12 @@ func _run() -> void:
 	if not await _play_route("113", true, &"warehouse"):
 		quit(1)
 		return
+	if not await _play_route("60", false, &"rooftops", true):
+		quit(1)
+		return
+	if not await _play_route("113", true, &"warehouse", true):
+		quit(1)
+		return
 	print("Pavilion passed: opening exit, forward and mirrored routes, movement, conveyor, supply, live combat, movable remnant, carryover and natural exit.")
 	quit()
 
@@ -71,7 +77,7 @@ func _check_layout() -> bool:
 
 
 # 通过标题页真实开始路线和首关出口进入 Pavilion，再完成战斗和出口行走。
-func _play_route(seed_text: String, mirrored: bool, next_level: StringName) -> bool:
+func _play_route(seed_text: String, mirrored: bool, next_level: StringName, combat_only := false) -> bool:
 	seed(seed_text.to_int())
 	var route := ROUTE.new(seed_text, 0.12)
 	if not _expect(route.levels[1] == &"pavilion" and route.levels[2] == next_level
@@ -88,14 +94,16 @@ func _play_route(seed_text: String, mirrored: bool, next_level: StringName) -> b
 	_game._title.start_requested.emit()
 	if not await _enter_pavilion(route):
 		return false
-	if not await _check_loaded_room(mirrored):
-		return false
-	if not await _check_mover(mirrored):
-		return false
-	if not await _check_fall_recovery():
-		return false
-	if not await _check_combat(mirrored):
-		return false
+	if combat_only:
+		if not await _check_combat(mirrored):
+			return false
+	else:
+		if not await _check_loaded_room(mirrored):
+			return false
+		if not await _check_mover(mirrored):
+			return false
+		if not await _check_fall_recovery():
+			return false
 	var before_exit := _game._field_training.campaign_state()
 	var health_before_exit := _game._field_training.player_health
 	if not await _walk_to_exit(mirrored):
@@ -216,31 +224,42 @@ func _check_combat(mirrored: bool) -> bool:
 	var field := _game._field_training
 	var player := _game._player
 	var direction := -1.0 if mirrored else 1.0
-	var enemy: STARTER
-	for candidate: STARTER in field.enemies:
-		if not candidate.is_boss and not candidate.is_shield and not candidate.shielded \
-			and candidate.leaves_remnant and candidate.health >= 0.01:
-			enemy = candidate
-			break
-	if not _expect(enemy != null, "The seeded Pavilion encounter contains a live ordinary enemy with a remnant"):
-		return false
-	# x=1850..2225 的下层开阔区域，地面 y=275；其上层平台不会遮挡水平射线。
+	# 在刚进入的真实正式关验证战斗，避免输送带、落坑和首领长时运行影响夹具。
 	player.respawn(Vector2(1850.0 * direction, 195.0))
+	_game._camera.position = player.look_origin()
+	_game._camera.force_update_scroll()
 	for _tick in 25:
 		await physics_frame
 		if player.grounded:
 			break
-	if not _expect(player.grounded and is_instance_valid(enemy) and enemy in field.enemies,
-		"The combat fixture settles on Pavilion terrain with a live campaign target"):
+	if not _expect(player.grounded, "The combat fixture settles on the actual Pavilion floor"):
+		return false
+	var enemy: STARTER
+	for candidate: STARTER in field.enemies:
+		if not candidate.is_boss and not candidate.is_shield and not candidate.shielded \
+			and not candidate.phase_invulnerable and candidate.leaves_remnant and candidate.health >= 0.01:
+			enemy = candidate
+			break
+	if not _expect(enemy != null, "The seeded Pavilion encounter contains a live ordinary enemy with a remnant"):
 		return false
 	enemy.freeze = true
 	await physics_frame
-	enemy.position = player.look_origin() + Vector2(160.0 * direction, 0.0)
+	enemy.position = player.look_origin() + Vector2(maxf(160.0, enemy.radius + 100.0) * direction, 0.0)
 	enemy.linear_velocity = Vector2.ZERO
 	enemy.angular_velocity = 0.0
 	await physics_frame
 	await physics_frame
-
+	for _tick in 12:
+		await _aim_at(enemy.position)
+	var origin := player.look_origin()
+	var expected_angle := origin.angle_to_point(enemy.position)
+	var ray := PhysicsRayQueryParameters2D.create(origin, enemy.position, 1 | 4 | 8 | 16 | 32 | STARTER.SHIELD_LAYER)
+	var hit := player.get_world_2d().direct_space_state.intersect_ray(ray)
+	if not _expect(not hit.is_empty() and hit.collider == enemy and not enemy.shielded
+		and absf(angle_difference(player.aim_angle, expected_angle)) < 0.15,
+		"The actual firing lane and camera aim reach the selected enemy: player=%s target=%s angle=%s expected=%s shielded=%s ray=%s"
+		% [player.position, enemy.position, player.aim_angle, expected_angle, enemy.shielded, hit]):
+		return false
 	var original_health := enemy.health
 	var original_ammo := field.weapons.ammo
 	var original_blocks: Array[BLOCK] = field._blocks.duplicate()
@@ -319,7 +338,9 @@ func _check_carryover(next_level: StringName, route: ROUTE, before_exit: Diction
 		"The natural exit carries actual post-combat health, research, gun and ammunition"):
 		return false
 	var held: Dictionary = before_exit.held
-	if not _expect(not held.is_empty() and field.field.holding and is_instance_valid(field.field.target),
+	if held.is_empty():
+		return _expect(not field.field.holding, "The ordinary traversal does not invent a carried block")
+	if not _expect(field.field.holding and is_instance_valid(field.field.target),
 		"The actual enemy remnant survives the transition as a held block"):
 		return false
 	# 持有时形状会持续转动，因此比较顶点数和质量，而非逐帧角度。
