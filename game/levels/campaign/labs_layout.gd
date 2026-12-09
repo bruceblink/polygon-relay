@@ -7,6 +7,7 @@ const GEOMETRY := preload("res://game/levels/level_geometry.gd")
 const EXIT_ROOM := preload("res://game/levels/campaign/labs_exit_room.gd")
 const EMPTY_ROOM := preload("res://game/levels/campaign/labs_empty_room.gd")
 const LOOT_ROOM := preload("res://game/levels/campaign/labs_loot_room.gd")
+const TALL_ROOM := preload("res://game/levels/campaign/labs_tall_room.gd")
 const ROLES: Array[StringName] = [&"enter", &"exit", &"loot", &"empty"]
 const COLUMN_WIDTH := 2100
 const FLOOR_HEIGHT := 1400
@@ -54,6 +55,7 @@ static func build(tall_column: int, roles: Array[StringName], rng: RandomNumberG
 	var exit_data: Dictionary = {}
 	var empty_data: Dictionary = {}
 	var loot_data: Dictionary = {}
+	var tall_data: Dictionary = {}
 	var slot := 0
 	for column in range(3):
 		var x := float(column * COLUMN_WIDTH)
@@ -61,7 +63,9 @@ static func build(tall_column: int, roles: Array[StringName], rng: RandomNumberG
 		var right_open := column < 2
 		if column == tall_column:
 			_outline_tall(x, left_open, right_open, terrain, blocks, doors, rng)
-			rooms.append(_room_spec(&"up_down", Vector2(x, 0), 2, rng))
+			var tall_spec := _room_spec(&"up_down", Vector2(x, 0), 2, rng)
+			tall_data = TALL_ROOM.build(tall_spec.origin, int(tall_spec.variant), rng)
+			rooms.append(tall_spec)
 			continue
 		for floor_index in range(2):
 			var at := Vector2(x, -float(floor_index * FLOOR_HEIGHT))
@@ -95,9 +99,9 @@ static func build(tall_column: int, roles: Array[StringName], rng: RandomNumberG
 		"roles": roles.duplicate(), "rooms": rooms, "doorways": doors,
 		"terrain": terrain, "dynamic_blocks": blocks, "entrance": entry,
 		"spawn": entry.spawn, "exit": exit_data.exit, "exit_bottom": exit_data.exit_bottom,
-		"exit_room": exit_data, "terrain_polygons": exit_data.terrain_polygons + loot_data.terrain_polygons,
+		"exit_room": exit_data, "terrain_polygons": exit_data.terrain_polygons + loot_data.terrain_polygons + tall_data.initial_polygons,
 		"rotors": exit_data.rotors, "background": exit_data.background + empty_data.background + loot_data.background,
-		"empty_room": empty_data, "starting_supply": empty_data.starting_supply, "loot_room": loot_data,
+		"empty_room": empty_data, "starting_supply": empty_data.starting_supply, "loot_room": loot_data, "tall_room": tall_data,
 	}
 
 
