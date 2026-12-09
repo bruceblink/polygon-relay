@@ -242,23 +242,34 @@ func _check_combat(mirrored: bool) -> bool:
 			break
 	if not _expect(enemy != null, "The seeded Pavilion encounter contains a live ordinary enemy with a remnant"):
 		return false
+	# 显式同步冻结刚体的夹具变换；仅设置场景节点坐标可能尚未更新物理空间。
+	# 不修改形状、碰撞层、生命值或伤害倍率。
+	enemy.freeze_mode = RigidBody2D.FREEZE_MODE_KINEMATIC
 	enemy.freeze = true
 	await physics_frame
-	enemy.position = player.look_origin() + Vector2(maxf(160.0, enemy.radius + 100.0) * direction, 0.0)
+	var target_position := player.look_origin() + Vector2(maxf(160.0, enemy.radius + 100.0) * direction, 0.0)
+	enemy.global_position = target_position
 	enemy.linear_velocity = Vector2.ZERO
 	enemy.angular_velocity = 0.0
+	enemy.force_update_transform()
+	PhysicsServer2D.body_set_state(enemy.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM, enemy.global_transform)
 	await physics_frame
 	await physics_frame
 	for _tick in 12:
 		await _aim_at(enemy.position)
 	var origin := player.look_origin()
 	var expected_angle := origin.angle_to_point(enemy.position)
-	var ray := PhysicsRayQueryParameters2D.create(origin, enemy.position, 1 | 4 | 8 | 16 | 32 | STARTER.SHIELD_LAYER)
+	var body_transform: Transform2D = PhysicsServer2D.body_get_state(enemy.get_rid(), PhysicsServer2D.BODY_STATE_TRANSFORM)
+	var ray := PhysicsRayQueryParameters2D.create(origin,
+		enemy.position + origin.direction_to(enemy.position) * enemy.radius,
+		1 | 4 | 8 | 16 | 32 | STARTER.SHIELD_LAYER)
 	var hit := player.get_world_2d().direct_space_state.intersect_ray(ray)
-	if not _expect(not hit.is_empty() and hit.collider == enemy and not enemy.shielded
+	if not _expect(body_transform.origin.distance_to(enemy.global_position) < 1.0
+		and not hit.is_empty() and hit.collider == enemy and not enemy.shielded
 		and absf(angle_difference(player.aim_angle, expected_angle)) < 0.15,
-		"The actual firing lane and camera aim reach the selected enemy: player=%s target=%s angle=%s expected=%s shielded=%s ray=%s"
-		% [player.position, enemy.position, player.aim_angle, expected_angle, enemy.shielded, hit]):
+		"The physical firing lane reaches the selected enemy: player=%s target=%s physics=%s layer=%d radius=%s angle=%s expected=%s shielded=%s ray=%s"
+		% [player.position, enemy.position, body_transform.origin, enemy.collision_layer, enemy.radius,
+			player.aim_angle, expected_angle, enemy.shielded, hit]):
 		return false
 	var original_health := enemy.health
 	var original_ammo := field.weapons.ammo
