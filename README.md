@@ -29,7 +29,8 @@
 - Sewers 污水独立机制已验收合并；[CI #48239804003](https://github.com/bruceblink/polygon-relay/actions/runs/48239804003) 45 项回归通过。
 - Sewers 正式关已接入，正向和镜像的管道通行、污水、机关生命周期及换关通过 [CI #48240472716](https://github.com/bruceblink/polygon-relay/actions/runs/48240472716) 的全部 46 项回归。
 - Labs 程序化布局和入口激光专项已通过 [CI #48241802067](https://github.com/bruceblink/polygon-relay/actions/runs/48241802067) 的全部 47 项回归并合并；尚未注册正式路线。
-- 当前优先项：Labs 物理开关、出口旋转机关及其余房间模板；Aerie、Pavilion、Sewers 从出生点完整通关及原版逐步对照仍待验收。
+- Labs 物理旋转开关及激光联动已通过 [CI #48243943512](https://github.com/bruceblink/polygon-relay/actions/runs/48243943512) 的全部 48 项回归并合并。
+- 当前优先项：Labs 出口旋转机关及其余房间模板；Aerie、Pavilion、Sewers 从出生点完整通关及原版逐步对照仍待验收。
 
 ### 清单维护规则
 
@@ -83,7 +84,7 @@
 - [x] Sewers：正式路线内旋转机关、玩家接触载荷传递、暂停恢复及换关销毁专项（同 PR）。
 - [x] Labs：三列双层程序化拓扑、48 种合法布局及 96 种入口组合的地形与门板数据专项（[PR #19](https://github.com/bruceblink/polygon-relay/pull/19)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48241802067)）。
 - [x] Labs：入口四束交替激光、真实物理遮挡、伤害及免伤专项（同 PR；开关状态由测试输入）。
-- [ ] Labs：入口物理旋转开关及激光联动。
+- [x] Labs：入口物理旋转开关及激光联动（[PR #21](https://github.com/bruceblink/polygon-relay/pull/21)，[CI](https://github.com/bruceblink/polygon-relay/actions/runs/48243943512)）。
 - [ ] Labs：出口房间两类模板和旋转机关变体。
 - [ ] Labs：三个空房间模板及机关。
 - [ ] Labs：奖励房间及补给。
