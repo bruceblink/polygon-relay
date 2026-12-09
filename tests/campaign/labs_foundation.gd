@@ -106,13 +106,17 @@ func _check_layout(data: Dictionary, variant: int) -> bool:
 			if not _expect(not door.intersects(rect), "No static outline or entrance geometry seals a doorway"):
 				return false
 		var matching := 0
+		# 原版门板以门洞中心为轴，宽度可达 114，允许横向伸出 100 单位门洞。
+		# 不能用 encloses 判断：门板下缘也正好与门洞下缘重合。
 		for block: Rect2 in data.dynamic_blocks:
-			if door.encloses(block):
+			if is_equal_approx(block.get_center().x, door.get_center().x) \
+				and is_equal_approx(block.position.y, door.position.y):
 				matching += 1
-				if not _expect(block.size.x >= 15 and block.size.x <= 114 and block.size.y == 165,
-					"Source door width and height stay within bounds"):
+				if not _expect(block.size.x >= 15 and block.size.x <= 114
+					and block.size.y == 165 and block.end.y == door.end.y,
+					"Source door width, height and alignment stay within bounds: %s" % block):
 					return false
-		if not _expect(matching == 1, "Every opening contains one movable door"):
+		if not _expect(matching == 1, "Each doorway has exactly one centered movable door: %s count=%d" % [door, matching]):
 			return false
 	# 双层中线不能存在贯通整列的静态隔层。
 	var center := Vector2(tall.origin.x + 1000, -1400)
