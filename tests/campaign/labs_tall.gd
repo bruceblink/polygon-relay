@@ -86,7 +86,7 @@ func _check(variant: int, style: int) -> bool:
 	await physics_frame
 	await physics_frame
 	if not _expect(not controller.activated and not _hits(terrain,sample)
-		and _events == 0 and room._blocks.is_empty() and room.ammo_orbs.is_empty(),
+		and _events == 0 and controller.portals.is_empty() and room._blocks.is_empty() and room.ammo_orbs.is_empty(),
 		"No future terrain or supply exists before contact"):
 		return false
 	for tick in range(60):
@@ -103,7 +103,8 @@ func _check(variant: int, style: int) -> bool:
 	var added: int = spec.activation_rects.size() + spec.activation_polygons.size() + spec.belts.size()
 	if not _expect(terrain.get_child_count() == before + added and _hits(terrain,sample)
 		and room.weapons.wave_terrain.size() >= wave_before + added
-		and room._blocks.size() == spec.blocks.size() and room.ammo_orbs.size() == spec.ammo.size(),
+		and room._blocks.size() == spec.blocks.size() and room.ammo_orbs.size() == spec.ammo.size()
+		and controller.portals.size() == spec.portals.size(),
 		"Activation installs actual colliders, wave terrain and source supplies"):
 		return false
 	# 再次触发不能添加地形或补给，也不能重复发出遭遇事件。
