@@ -17,7 +17,7 @@
 | --- | --- | --- |
 | 1.1–1.2 基础操作与力场 | 自动测试覆盖移动、蹲伏、跳跃、落坑恢复、搬运、投掷、偏转和治疗。历史记录含平地跳跃和起停距离的原版对照。 | 按批次 F 核对镜头、近台阶空中控制、出口镜面和暂停反馈。 |
 | 1.3 训练与战斗 | 15 个训练关已接通，Stack 出口返回标题。正式选枪池有六种武器。已接入七类普通敌人和 Revolution、Shielding、Shooter、Laser 四类首领。 | 按批次 C 和 D 补齐敌种、首领、武器、力场、科技和掉落。 |
-| 1.4 正式路线、结局和存档 | 已接入 14 张正式地图，包含 10/22 张常规关和 4/7 张专用关。开局补给、选枪、难度、种子和换关已有测试。当前可保存难度设置和教程尝试状态。 | 按批次 A 完成连续路线，按批次 B 完成终局胜利、剧情分支和正式进度存档。 |
+| 1.4 正式路线、结局和存档 | 已接入 15 张正式地图，包含 11/22 张常规关和 4/7 张专用关。开局补给、选枪、难度、种子和换关已有测试。当前可保存难度设置和教程尝试状态。 | 按批次 A 完成连续路线，按批次 B 完成终局胜利、剧情分支和正式进度存档。 |
 | 1.5 其他入口和工具 | 标题页可进入正式开局和训练选关。 | 按批次 E 补齐设置、按键配置、实验模式、社区地图、关卡编辑器和自动驾驶。 |
 | 1.6 验收与冻结 | 使用 Godot 4.7.2 导入并无界面启动 `9548a10`，41 个回归脚本以固定 60 步每秒全部通过。项目默认以 1920 × 1080 窗口启动。早期 macOS 调试构建的实际窗口已验证该分辨率和首关移动。 | 按批次 F 完成当前版本的原版逐步对照、Windows 实机通关和存档验收，再冻结复刻基准。 |
 
@@ -29,7 +29,7 @@
 
 ### 批次 A · 正式路线与关卡
 
-常规关已接入 `skyscrapers`、`corridor`、`satellite`、`office`、`warehouse`、`highrise`、`substructure`、`rooftops`、`aerie` 和 `pavilion`。专用关已接入 `initial`、`reactor`、`subway`、`final`。路线抽到缺失地图时会显示 `Level unavailable`，保留当前关。当前三条后段分支都缺失，因此正式路线无法到达 `subway`。 [路线生成](../game/campaign/run_route.gd) · [关卡入口](../game/main.gd)
+常规关已接入 `skyscrapers`、`corridor`、`satellite`、`office`、`warehouse`、`highrise`、`substructure`、`rooftops`、`aerie`、`pavilion` 和 `sewers`。专用关已接入 `initial`、`reactor`、`subway`、`final`。路线抽到缺失地图时会显示 `Level unavailable`，保留当前关。当前三条后段分支都缺失，因此正式路线无法到达 `subway`。 [路线生成](../game/campaign/run_route.gd) · [关卡入口](../game/main.gd)
 
 #### 从哪里继续
 
@@ -44,7 +44,9 @@ Aerie 和 Pavilion 的原始草稿保存在本地 Git stash `844870b`。未验�
 | --- | --- | --- | --- |
 | 1 | `aerie` | 已迁入 `game/levels/campaign/aerie.gd` 并注册到正式路线。种子 `15` 非镜像进入后接 Highrise，种子 `329` 镜像进入后接 Satellite。专项测试覆盖布局、端点镜像、真实地图移动、敌人击杀、出界恢复、出口换关和跨关状态。 | 原版逐步镜头、碰撞和完整塔楼行走仍待批次 F 核对。 |
 | 2 | `pavilion` | 已迁入 `game/levels/campaign/pavilion.gd` 并注册到正式路线。种子 `60` 非镜像进入后接 Rooftops，种子 `113` 镜像进入后接 Warehouse。专项覆盖布局、镜像路线、入口移动、出界恢复、出口换关和跨关状态。 | 原版固定输送带、16 个消失平台、固定敌种战斗及方块清理已通过专项回归；完整通关与原版对照仍待完成。 |
-| 3 | `sewers` | 地形、下降管静态碰撞、六个固定轴旋转机关已在 [PR #13](https://github.com/bruceblink/polygon-relay/pull/13) 合并，[CI #48196532612](https://github.com/bruceblink/polygon-relay/actions/runs/48196532612) 44 项通过。种子 `62` 非镜像，下关 Satellite；种子 `122` 镜像，下关 Skyscrapers。污水按钮、液位、能量与生命损伤、浮力已在 [PR #15](https://github.com/bruceblink/polygon-relay/pull/15) 合并，[CI #48239804003](https://github.com/bruceblink/polygon-relay/actions/runs/48239804003) 45 项通过。尚未注册正式路线。 | 接入旋转机关与污水生命周期、关卡遭遇、补给和两条正式路线；下降管玩家通行与完整通关另验收。污水耐辐射与能量生命科技按批次 D，逐步物理对照按批次 F。 |
+| 3 | `sewers` | 地形、下降管静态碰撞、六个固定轴旋转机关已在 [PR #13](https://github.com/bruceblink/polygon-relay/pull/13) 合并，[CI #48196532612](https://github.com/bruceblink/polygon-relay/actions/runs/48196532612) 44 项通过。种子 `62` 非镜像，下关 Satellite；种子 `122` 镜像，下关 Skyscrapers。污水按钮、液位、能量与生命损伤、浮力已在 [PR #15](https://github.com/bruceblink/polygon-relay/pull/15) 合并，[CI #48239804003](https://github.com/bruceblink/polygon-relay/actions/runs/48239804003) 45 项通过。正式接入已在 [PR #17](https://github.com/bruceblink/polygon-relay/pull/17) 合并，[CI #48240472716](https://github.com/bruceblink/polygon-relay/actions/runs/48240472716) 46 项通过。两条路线覆盖真实首关出口、遭遇与补给、旋转体接触载荷、固定管道入口实际下降、污水、暂停、出界恢复、出口及生命、能量、武器、研究和手持方块跨关保留，并检查旧机关释放。 | 继续核验出生点完整通关、随机群体额外生成、完整原版敌种及碎屑补给池；污水耐辐射与能量生命科技按批次 D，逐步物理对照按批次 F。 |
+
+下一张常规地图为 `labs`。Sewers 已通过固定关内观察点专项；不等同于完整出生点至出口通关。Aerie、Pavilion、Sewers 的完整通关均继续独立追踪。
 
 | 其余缺口 | 地图 |
 | --- | --- |
