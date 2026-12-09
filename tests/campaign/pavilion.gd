@@ -45,7 +45,9 @@ func _check_layout() -> bool:
 	var mirrored := MAP.room(true)
 	if not _expect(forward.terrain.size() == 19 and mirrored.terrain.size() == forward.terrain.size()
 		and forward.vanish_platforms.size() == 16 and mirrored.vanish_platforms.size() == 16
-		and forward.dynamic_blocks.size() == 8 and forward.mob_spots.size() == 11,
+		and forward.dynamic_blocks.size() == 8 and forward.mob_spots.size() == 11
+		and forward.block_cleanup_y == INF and mirrored.block_cleanup_y == INF
+		and forward.block_fall_height == 6000.0 and mirrored.block_fall_height == 6000.0,
 		"Pavilion keeps its layered collision, movable blocks and encounter sites"):
 		return false
 	if not _expect(forward.spawn == Vector2(-900, 225) and mirrored.spawn == Vector2(900, 225)
@@ -165,7 +167,24 @@ func _check_loaded_room(mirrored: bool) -> bool:
 		"Direction input walks across the lower Pavilion route"):
 		return false
 	# 消失平台的完整物理生命周期由 pavilion_vanish.gd 独立验收。
-	return true
+	return await _check_block_cleanup(mirrored)
+
+
+# 正式关清理边界回归：两侧的合法方块都应保留，只有落出世界的方块被清理。
+func _check_block_cleanup(mirrored: bool) -> bool:
+	var field := _game._field_training
+	var direction := -1.0 if mirrored else 1.0
+	var inside := field._spawn_block(Vector2(2050.0 * direction, 225.0),
+		field._block_rectangle(Vector2(24, 24)))
+	inside.freeze = true
+	var escaped := field._spawn_block(Vector2(2050.0 * direction, 6100.0),
+		field._block_rectangle(Vector2(24, 24)))
+	escaped.freeze = true
+	for _tick in 12:
+		await physics_frame
+	return _expect(is_instance_valid(inside) and inside in field._blocks
+		and not is_instance_valid(escaped),
+		"Valid blocks beyond the tutorial cutoff survive; only world-fallen blocks are reclaimed")
 
 
 # 机关专项使用固定关内测试点，不计作从出生点完整通关。
