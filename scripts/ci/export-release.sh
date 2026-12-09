@@ -49,4 +49,13 @@ with zipfile.ZipFile("build/release/PolygonRelay-macOS-universal.zip") as archiv
     assert any(n.endswith(".pck") for n in names), "Missing macOS project pack"
 PY
 tar -tzf build/release/PolygonRelay-Linux-x86_64.tar.gz
+# Bundle the exact tracked source tree used to build these GPLv3 binaries.
+# Never include untracked files, local credentials, editor caches, or generated build output.
+git archive --format=tar.gz --prefix=PolygonRelay-Source/ \
+    -o build/release/PolygonRelay-Source.tar.gz HEAD
+git rev-parse HEAD > build/release/PolygonRelay-Source-commit.txt
+tar -tzf build/release/PolygonRelay-Source.tar.gz > "$logs/source-archive-files.txt"
+for path in LICENSE README.md project.godot game/main.gd scripts/ci/export-release.sh; do
+    grep -Fx "PolygonRelay-Source/$path" "$logs/source-archive-files.txt"
+done
 (cd build/release && sha256sum PolygonRelay-* > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
